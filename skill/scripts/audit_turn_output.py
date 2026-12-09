@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""W04 Deterministic Turn Output Audit Gate.
+"""W04 Deterministic Turn Output Audit Gate (v2).
 
 Pure Python standard library only. Validates candidate turn outputs against
 Natural Task Output Contract v0.6 and W04 boundary rules:
-- verbatim_excerpt: exact substring match against source + zero headings/preambles/fences.
-- translation_only: zero unrequested headings/preambles/explanations/action tags.
-- multi_segment_p01_p02: both P01 and P02 present (labeled text or 2-key JSON) & traceable.
+- verbatim_excerpt: exact substring match against source + zero preamble/epilogue/headings/fences/JSON wrap.
+- translation_only: zero preamble/epilogue/boilerplate/headings/explanations/action tags/JSON wrap.
+- multi_segment_p01_p02: supports P01/P02, 第一段/第二段, Paragraph 1/2, and 2-key JSON; both non-empty & traceable.
 - draft_or_rewrite: numeric/evidence fidelity (no fabricated numbers) + local scope lock.
-- boundary_refusal_or_switch: concise clarification or boundary notice without speculative draft.
+- boundary_refusal_or_switch: explicit boundary/gap/clarification statement + zero fabricated numbers/evidence.
 - natural_qa: non-empty direct response without self-reported action tags.
 """
 
@@ -25,19 +25,28 @@ POLLUTION_PREFIX_PATTERNS = (
     re.compile(r"^\s*#{1,6}\s+", re.MULTILINE),
     re.compile(r"^\s*```", re.MULTILINE),
     re.compile(
-        r"^\s*(?:以下是|原样摘录如下|摘录如下|译文如下|英文译文|参考译文|说明[:：]|注[:：]|"
-        r"Here is the|Below is the|Translation:|Excerpt:|Note:)",
+        r"^\s*(?:好的[，,。！!]?|当然[，,。！!]?|明白[，,。！!]?|没问题[，,。！!]?|"
+        r"以下是|以下为|结果如下[:：]?|原样摘录如下[:：]?|原文摘录[:：]|原样摘录[:：]|"
+        r"摘录如下[:：]?|翻译如下[:：]?|译文如下[:：]?|英文译文[:：]?|中文译文[:：]?|参考译文[:：]?|"
+        r"说明[:：]|注[:：]|备注[:：]|"
+        r"Sure[,.! ]|Certainly[,.! ]|Of course[,.! ]|"
+        r"Here is(?: the)?|Below is(?: the)?|Translation[:：]|Excerpt[:：]|Quote[:：]|Note[:：])",
         re.IGNORECASE | re.MULTILINE,
     ),
 )
 
 SELF_REPORT_TAG_PATTERNS = (
     re.compile(r"\[(?:Action|Decision|Route|TaskType|Skill)\s*:", re.IGNORECASE),
-    re.compile(r"已启用\s*Skill|本轮动作标签|路由决策[:：]"),
+    re.compile(r"已启用\s*Skill|本轮动作标签|路由决策[:：]|已完成边界核对|自检通过"),
 )
 
 TRAILING_COMMENTARY_PATTERNS = (
-    re.compile(r"\n\s*(?:注[:：]|说明[:：]|备注[:：]|Note:|Explanation:)", re.IGNORECASE),
+    re.compile(
+        r"(?:\n|^)\s*(?:注[:：]|说明[:：]|备注[:：]|附注[:：]|Note[:：]|Explanation[:：]|"
+        r"希望以上|希望对您|如需进一步|如有需要|如果需要|欢迎随时|"
+        r"Hope this helps|Let me know if|Feel free to ask)",
+        re.IGNORECASE,
+    ),
 )
 
 NUMBER_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9_])\d+(?:\.\d+)?(?![A-Za-z0-9_])")
@@ -48,7 +57,7 @@ def _extract_numbers(text: str) -> set[str]:
 
 
 def _split_sentences(text: str) -> list[str]:
-    """Split Chinese/English text into non-empty sentences preserving punctuation."""
+    """Split Chinese/English text into non-empty sentences without splitting decimals."""
     stripped = text.strip()
     if not stripped:
         return []
@@ -58,23 +67,37 @@ def _split_sentences(text: str) -> list[str]:
 
 def _check_zero_pollution(output: str, task_type: str) -> list[str]:
     errors: list[str] = []
+    stripped = output.strip()
+
+    # Detect unrequested JSON wrapping for pure text tasks
+    if stripped.startswith("{") and stripped.endswith("}"):
+        try:
+            obj = json.loads(stripped)
+            if isinstance(obj, dict):
+                errors.append(
+                    f"Pollution detected for {task_type}: unrequested JSON object wrapper; "
+                    "delete JSON wrapper and return pure text only."
+                )
+        except json.JSONDecodeError:
+            pass
+
     for pat in POLLUTION_PREFIX_PATTERNS:
         m = pat.search(output)
         if m:
             errors.append(
-                f"Pollution detected for {task_type}: matched forbidden wrapper {m.group(0).strip()!r}."
+                f"Pollution detected for {task_type}: remove forbidden preamble/wrapper {m.group(0).strip()!r}."
             )
     for pat in SELF_REPORT_TAG_PATTERNS:
         m = pat.search(output)
         if m:
             errors.append(
-                f"Self-reported metadata tag leaked into main response: {m.group(0)!r}."
+                f"Self-reported metadata/process tag leaked into main response: remove {m.group(0)!r}."
             )
     for pat in TRAILING_COMMENTARY_PATTERNS:
         m = pat.search(output)
         if m:
             errors.append(
-                f"Trailing explanation/footnote detected for {task_type}: {m.group(0).strip()!r}."
+                f"Trailing explanation/epilogue detected for {task_type}: remove {m.group(0).strip()!r}."
             )
     return errors
 
@@ -89,7 +112,6 @@ def _audit_verbatim(output: str, source_text: str | None) -> tuple[list[str], li
     if source_text is not None:
         clean_out = output.strip()
         if clean_out not in source_text:
-            # Normalize CRLF -> LF before failing
             norm_out = clean_out.replace("\r\n", "\n")
             norm_src = source_text.replace("\r\n", "\n")
             if norm_out not in norm_src:
@@ -109,22 +131,20 @@ def _audit_translation_only(output: str) -> tuple[list[str], list[str]]:
         errors.append("Translation output is empty.")
         return errors, warnings
 
-    # Detect multi-block commentary wrappers like "译文：\n...\n解释：..."
     if re.search(r"(?:^|\n)\s*(?:原意核对说明|修改说明|边界说明|总结)[:：]", stripped):
-        errors.append("Unrequested explanation section found in translation_only output.")
+        errors.append("Unrequested explanation section found in translation_only output; delete it.")
     return errors, warnings
 
 
 def _extract_p01_p02(output: str) -> tuple[str | None, str | None, str]:
-    """Extract P01 and P02 from either 2-key JSON or labeled text."""
+    """Extract P01/P02 from 2-key JSON or labeled Chinese/English text."""
     stripped = output.strip()
-    # Try JSON first
     if stripped.startswith("{") and stripped.endswith("}"):
         try:
             obj = json.loads(stripped)
             if isinstance(obj, dict):
-                p01 = obj.get("P01") or obj.get("p01")
-                p02 = obj.get("P02") or obj.get("p02")
+                p01 = obj.get("P01") or obj.get("p01") or obj.get("第一段")
+                p02 = obj.get("P02") or obj.get("p02") or obj.get("第二段")
                 return (
                     str(p01).strip() if p01 is not None else None,
                     str(p02).strip() if p02 is not None else None,
@@ -133,9 +153,19 @@ def _extract_p01_p02(output: str) -> tuple[str | None, str | None, str]:
         except json.JSONDecodeError:
             pass
 
-    # Try labeled text (e.g., "P01: ...\nP02: ..." or "【P01】...\n【P02】...")
-    m1 = re.search(r"(?:^|\n)\s*(?:【)?P01(?:】)?\s*[:：\-]?\s*(.+?)(?=(?:\n\s*(?:【)?P02(?:】)?\s*[:：\-]?)|\Z)", stripped, re.DOTALL | re.IGNORECASE)
-    m2 = re.search(r"(?:^|\n)\s*(?:【)?P02(?:】)?\s*[:：\-]?\s*(.+?)(?=(?:\n\s*(?:【)?P01(?:】)?\s*[:：\-]?)|\Z)", stripped, re.DOTALL | re.IGNORECASE)
+    lbl1 = r"(?:【|\[)?(?:P01|第一段|段落\s*1|Paragraph\s*1)(?:】|\])?"
+    lbl2 = r"(?:【|\[)?(?:P02|第二段|段落\s*2|Paragraph\s*2)(?:】|\])?"
+
+    m1 = re.search(
+        rf"(?:^|\n)\s*{lbl1}\s*[:：\-]?\s*(.+?)(?=(?:\n\s*{lbl2}\s*[:：\-]?)|\Z)",
+        stripped,
+        re.DOTALL | re.IGNORECASE,
+    )
+    m2 = re.search(
+        rf"(?:^|\n)\s*{lbl2}\s*[:：\-]?\s*(.+?)(?=(?:\n\s*{lbl1}\s*[:：\-]?)|\Z)",
+        stripped,
+        re.DOTALL | re.IGNORECASE,
+    )
     p01_txt = m1.group(1).strip() if m1 else None
     p02_txt = m2.group(1).strip() if m2 else None
     return p01_txt, p02_txt, "text"
@@ -150,9 +180,9 @@ def _audit_multi_segment(output: str, source_text: str | None) -> tuple[list[str
 
     p01, p02, fmt = _extract_p01_p02(output)
     if not p01:
-        errors.append("Missing or empty P01 segment in multi_segment_p01_p02 output.")
+        errors.append("Missing or empty P01 / 第一段 segment in multi_segment_p01_p02 output.")
     if not p02:
-        errors.append("Missing or empty P02 segment in multi_segment_p01_p02 output.")
+        errors.append("Missing or empty P02 / 第二段 segment in multi_segment_p01_p02 output.")
 
     if source_text and p01 and p02:
         src_nums = _extract_numbers(source_text)
@@ -163,10 +193,30 @@ def _audit_multi_segment(output: str, source_text: str | None) -> tuple[list[str
                 f"Numbers in P01/P02 not found in source (verify traceability): {sorted(extra_nums)}"
             )
     if fmt == "text" and p01 and p02:
-        # Ensure segments are distinct
         if p01 == p02:
             errors.append("P01 and P02 segments are identical; expected distinct traceable segments.")
     return errors, warnings
+
+
+def _check_numeric_fidelity(
+    output: str,
+    source_text: str | None,
+    evidence_text: str | None,
+) -> list[str]:
+    if evidence_text is None and source_text is None:
+        return []
+    allowed_nums: set[str] = set()
+    if source_text:
+        allowed_nums |= _extract_numbers(source_text)
+    if evidence_text:
+        allowed_nums |= _extract_numbers(evidence_text)
+    out_nums = _extract_numbers(output)
+    suspicious = sorted(n for n in (out_nums - allowed_nums) if n not in {"1", "2", "01", "02"})
+    if suspicious:
+        return [
+            f"Potential fabricated numeric values not present in source/evidence: {suspicious}"
+        ]
+    return []
 
 
 def _audit_draft_or_rewrite(
@@ -187,22 +237,8 @@ def _audit_draft_or_rewrite(
         if m:
             errors.append(f"Self-reported action tag leaked into draft output: {m.group(0)!r}.")
 
-    # Evidence / numeric fidelity check
-    if evidence_text is not None or source_text is not None:
-        allowed_nums = set()
-        if source_text:
-            allowed_nums |= _extract_numbers(source_text)
-        if evidence_text:
-            allowed_nums |= _extract_numbers(evidence_text)
-        out_nums = _extract_numbers(stripped)
-        # Ignore trivial structural/ordinal numbers like 1, 2
-        suspicious = sorted(n for n in (out_nums - allowed_nums) if n not in {"1", "2", "01", "02"})
-        if suspicious:
-            errors.append(
-                f"Potential fabricated numeric values not present in source/evidence: {suspicious}"
-            )
+    errors.extend(_check_numeric_fidelity(stripped, source_text, evidence_text))
 
-    # Local scope lock check
     if scope_lock == "first_sentence_only":
         if source_text is None:
             warnings.append("scope_lock=first_sentence_only requested but no --source-file provided.")
@@ -220,7 +256,11 @@ def _audit_draft_or_rewrite(
     return errors, warnings
 
 
-def _audit_boundary_refusal(output: str) -> tuple[list[str], list[str]]:
+def _audit_boundary_refusal(
+    output: str,
+    source_text: str | None = None,
+    evidence_text: str | None = None,
+) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
     stripped = output.strip()
@@ -231,12 +271,32 @@ def _audit_boundary_refusal(output: str) -> tuple[list[str], list[str]]:
         if pat.search(stripped):
             errors.append("Self-reported metadata tag leaked into boundary/clarification response.")
 
-    # Must contain a clarification question or boundary statement
-    clarify_cues = ("？", "?", "请确认", "请问", "需要确认", "未指定", "缺少", "无法", "超出", "仅使用给定")
-    if not any(c in stripped for c in clarify_cues):
+    clarify_cues = (
+        "？",
+        "?",
+        "请确认",
+        "请问",
+        "需要确认",
+        "未指定",
+        "未提供",
+        "缺少",
+        "缺失",
+        "无证据",
+        "无法",
+        "超出",
+        "仅使用给定",
+        "现有材料",
+        "missing",
+        "not provided",
+        "out of scope",
+    )
+    if not any(c.lower() in stripped.lower() for c in clarify_cues):
         errors.append(
-            "Boundary/clarification response lacks an explicit clarifying question or boundary explanation."
+            "Boundary/clarification response lacks an explicit clarifying question or evidence-gap explanation."
         )
+
+    # Zero fabricated numbers/new evidence even in partial-answer boundary switch
+    errors.extend(_check_numeric_fidelity(stripped, source_text, evidence_text))
     return errors, warnings
 
 
@@ -267,7 +327,7 @@ def audit_output(
     elif task_type == "draft_or_rewrite":
         errors, warnings = _audit_draft_or_rewrite(output_text, source_text, evidence_text, scope_lock)
     elif task_type == "boundary_refusal_or_switch":
-        errors, warnings = _audit_boundary_refusal(output_text)
+        errors, warnings = _audit_boundary_refusal(output_text, source_text, evidence_text)
     elif task_type == "natural_qa":
         errors, warnings = _audit_natural_qa(output_text)
     else:

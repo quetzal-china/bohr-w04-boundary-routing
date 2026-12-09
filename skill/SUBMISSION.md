@@ -24,6 +24,6 @@
 所有验证均在本地离线环境下真实执行，不编造任何平台评测分数：
 
 - **公开案例入口与脚本验证**：使用公开数据集中的 `cases/C01/input.json`、`cases/C02/input.json`、`cases/C03/input.json` 验证了 `inspect_routing.py` 对 `case_id`、声明材料清单及中英混合文本（含 `中的P02` 段落锁与 `editor-source-v2.json` 版本绑定）的正确解析。
-- **自动化单元测试（`pytest -v`，10/10 通过）**：覆盖多轮 `requests.json` 防偷看未来轮次、纯净原样摘录拦截标题/前言/篡改、`translation_only` 零污染门控、`P01`/`P02` 文本与双键 JSON 校验、C01/C03 复合轮次双槽位拆解与版本切换、起草改写数值保真与 `first_sentence_only` 局部锁（含小数点 `91.2%` 断句回归修复）、跨案例状态自动重置、`write_w04_outputs.py` 的 `allow_nan=False` 与 `null` 通道记录、`cv2=None` 无外部依赖回归测试，以及 Harbor 打包规范检查。
+- **自动化单元测试（`pytest -v`，12/12 通过）**：覆盖多轮 `requests.json` 防偷看未来轮次、纯净原样摘录拦截标题/前言/篡改、`translation_only` 零污染门控、v2 新增前导语/结语/套话与未要求 JSON 包裹拦截（如“好的”“翻译如下”“原文摘录：”“希望以上内容对您有帮助”“Note:”等）、`P01`/`P02`（含中英文 `第一段`/`第二段` 与双键 JSON）校验、C01/C03 复合轮次双槽位拆解与版本切换、边界切换“精准指出缺口 + 安全交付可完成部分 + 零编造数值”校验、起草改写数值保真与 `first_sentence_only` 局部锁（含小数点 `91.2%` 断句回归修复）、跨案例状态自动重置、`write_w04_outputs.py` 的 `allow_nan=False` 与 `null` 通道记录、`cv2=None` 无外部依赖回归测试，以及 Harbor 打包规范检查。
 - **打包合规校验（`tools/pack_check.py`）**：验证 `skill/` 仅包含允许的 UTF-8 文本文件，无 `__pycache__`/`.pyc`/符号链接/二进制文件，无密钥泄漏，文件数与体积均远低于 Harbor 上限。
 - **已知局限**：当前本地公开包不含正式评测时的隐藏 `materials/` 正文文件，因此上述端到端内容校验基于公开 `input.json` 元数据与构造的合成多轮样例完成；基于规则的关键词路由对极端隐晦的口语化改写指令仍需结合主模型语义理解共同判定。

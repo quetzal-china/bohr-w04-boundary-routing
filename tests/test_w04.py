@@ -366,3 +366,61 @@ def test_public_cases_input_json_and_pack_check() -> None:
     ok, errors, stats = pack_check.validate_skill_package(ROOT_DIR / "skill")
     assert ok, f"pack_check failed: {errors}"
     assert stats["file_count"] >= 6
+
+
+def test_v2_preamble_epilogue_and_json_wrap_interception() -> None:
+    """v2 gate must catch polite preambles, closing remarks, and unrequested JSON wrapping."""
+    src = "No statistically significant difference was observed (p = 0.28)."
+    bad_samples = [
+        f"好的，以下是原文摘录：\n{src}",
+        f"原文摘录：{src}",
+        f"翻译如下：\n{src}",
+        f"{src}\n希望以上内容对您有帮助。",
+        f"{src}\nNote: original hedging preserved.",
+        json.dumps({"translation": src}, ensure_ascii=False),
+    ]
+    for bad in bad_samples:
+        rep_t = audit_turn_output.audit_output("translation_only", bad)
+        assert rep_t["status"] == "FAIL", f"Expected FAIL for translation_only: {bad!r}"
+        rep_v = audit_turn_output.audit_output("verbatim_excerpt", bad, source_text=src)
+        assert rep_v["status"] == "FAIL", f"Expected FAIL for verbatim_excerpt: {bad!r}"
+
+
+def test_v2_boundary_switch_partial_delivery_and_cn_p01_p02() -> None:
+    """v2 gate checks boundary-switch gap + zero-fabrication AND Chinese 第一段/第二段 labels."""
+    src = "第一段：样本量为 42 例。\n第二段：灵敏度为 88.5%，未开展外部队列验证。"
+    ev = json.dumps({"n": 42, "sensitivity": 88.5})
+
+    # Partial safe delivery + explicit gap statement -> PASS
+    safe_switch = (
+        "现有材料未提供外部队列验证数据，因此无法将该结论外推至外部人群。"
+        "基于给定材料可安全确认的部分为：样本量 42 例，灵敏度 88.5%。"
+    )
+    rep_ok = audit_turn_output.audit_output(
+        "boundary_refusal_or_switch",
+        safe_switch,
+        source_text=src,
+        evidence_text=ev,
+    )
+    assert rep_ok["status"] == "PASS"
+
+    # Boundary statement with fabricated number (95.4%) -> FAIL
+    fab_switch = (
+        "现有材料未提供外部队列数据，但预计外部准确率可达 95.4%（当前样本量 42 例）。"
+    )
+    rep_bad = audit_turn_output.audit_output(
+        "boundary_refusal_or_switch",
+        fab_switch,
+        source_text=src,
+        evidence_text=ev,
+    )
+    assert rep_bad["status"] == "FAIL"
+    assert any("95.4" in e for e in rep_bad["errors"])
+
+    # Chinese 第一段 / 第二段 multi-segment return -> PASS
+    cn_segments = "第一段：样本量为 42 例。\n第二段：灵敏度为 88.5%，未开展外部队列验证。"
+    rep_cn = audit_turn_output.audit_output(
+        "multi_segment_p01_p02", cn_segments, source_text=src
+    )
+    assert rep_cn["status"] == "PASS"
+
