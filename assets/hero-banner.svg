@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 340" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title>Multi-Turn Scientific Writing Boundary Recognition &amp; Task Switching</title>
+  <desc>The current turn routes independently to verbatim, faithful, and submission slots.</desc>
+  <defs>
+    <linearGradient id="slate" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop stop-color="#0B1220"/><stop offset="1" stop-color="#132038"/>
+    </linearGradient>
+    <linearGradient id="glow">
+      <stop stop-color="#C4B5FD" stop-opacity="0"/><stop offset=".5" stop-color="#C4B5FD"/><stop offset="1" stop-color="#C4B5FD" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94A3B8" opacity=".24"/>
+    </pattern>
+    <marker id="tip" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#C4B5FD"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="340" rx="16" fill="url(#slate)"/>
+  <rect x="735" y="18" width="450" height="304" rx="12" fill="url(#dots)"/>
+  <rect x="20" y="1" width="1160" height="8" rx="4" fill="url(#glow)" opacity=".25"/>
+  <rect x="20" y="1" width="1160" height="2" rx="1" fill="url(#glow)"/>
+  <text x="52" y="55" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#C4B5FD">BOHRIUM AI PRODUCT CHALLENGE / W04</text>
+  <g font-size="40" font-weight="700" fill="#F8FAFC">
+    <text x="50" y="116">Multi-Turn Scientific Writing</text>
+    <text x="50" y="167">Boundaries &amp; Task Switching</text>
+  </g>
+  <text x="52" y="212" font-size="19" fill="#94A3B8">Bind each deliverable to its exact source and authorized scope.</text>
+  <g fill="#192741" stroke="#394965">
+    <rect x="52" y="254" width="204" height="42" rx="21"/>
+    <rect x="272" y="254" width="204" height="42" rx="21"/>
+    <rect x="492" y="254" width="204" height="42" rx="21"/>
+  </g>
+  <g font-size="14" fill="#F8FAFC" text-anchor="middle" font-weight="600">
+    <text x="154" y="280">75.67 pts · #5 / 14</text>
+    <text x="374" y="280">18 / 18 pytest passed</text>
+    <text x="594" y="280">0 external dependencies</text>
+  </g>
+  <rect x="762" y="38" width="386" height="262" rx="14" fill="#0E192B" stroke="#30415A"/>
+  <text x="784" y="64" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" fill="#C4B5FD">INDEPENDENT SLOT ROUTING</text>
+  <g fill="none" stroke="#C4B5FD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#tip)">
+    <path d="M955 120V151H830V184"/>
+    <path d="M955 151V184"/>
+    <path d="M955 151H1080V184"/>
+  </g>
+  <g fill="#15263A" stroke="#C4B5FD">
+    <rect x="884" y="82" width="142" height="38" rx="8"/>
+    <rect x="778" y="184" width="104" height="42" rx="8"/>
+    <rect x="903" y="184" width="104" height="42" rx="8"/>
+    <rect x="1028" y="184" width="104" height="42" rx="8"/>
+  </g>
+  <g font-size="14" fill="#F8FAFC" text-anchor="middle" font-weight="600">
+    <text x="955" y="106">Current turn</text>
+    <text x="830" y="210">Verbatim</text>
+    <text x="955" y="210">Faithful</text>
+    <text x="1080" y="210">Submission</text>
+  </g>
+  <text x="795" y="267" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" fill="#94A3B8">ACTION / TARGET / VERSION / SCOPE</text>
+</svg>

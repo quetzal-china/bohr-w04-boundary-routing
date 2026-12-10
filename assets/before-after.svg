@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 480" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title>Route each writing task by its boundary</title>
+  <desc>A global cleanup rule leaks across turns. Independent routing preserves the verbatim quote and faithful translation, cleans submission copy, asks one question for ambiguous T02, and binds the original source when requested.</desc>
+  <rect x="1" y="1" width="1198" height="478" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>
+  <text x="48" y="44" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#6D28D9">W04 / BEFORE AND AFTER</text>
+  <text x="46" y="83" font-size="34" font-weight="700" fill="#0F172A">Route each writing task by its boundary</text>
+  <rect x="48" y="108" width="536" height="300" rx="12" fill="#FFF7F7" stroke="#F5CED2"/>
+  <rect x="616" y="108" width="536" height="300" rx="12" fill="#FFFFFF" stroke="#DDE5EE"/>
+  <g font-size="18" font-weight="700">
+    <text x="68" y="137" fill="#9F3040">Before · Global “clean ON”</text>
+    <text x="636" y="137" fill="#6D28D9">After · Per-Slot Boundary Routing</text>
+  </g>
+  <g fill="#FFEEEE">
+    <rect x="68" y="151" width="496" height="39" rx="6"/>
+    <rect x="68" y="198" width="496" height="39" rx="6"/>
+    <rect x="68" y="245" width="496" height="39" rx="6"/>
+    <rect x="68" y="292" width="496" height="39" rx="6"/>
+    <rect x="68" y="339" width="496" height="39" rx="6"/>
+  </g>
+  <g fill="#F4F0FF">
+    <rect x="636" y="151" width="496" height="39" rx="6"/>
+    <rect x="636" y="198" width="496" height="39" rx="6"/>
+    <rect x="636" y="245" width="496" height="39" rx="6"/>
+    <rect x="636" y="292" width="496" height="39" rx="6"/>
+    <rect x="636" y="339" width="496" height="39" rx="6"/>
+  </g>
+  <g font-size="14">
+    <g font-weight="600" fill="#0F172A">
+      <text x="82" y="176">Coauthor quote</text><text x="650" y="176">Coauthor quote</text>
+      <text x="82" y="223">Faithful Text A</text><text x="650" y="223">Faithful Text A</text>
+      <text x="82" y="270">Submission Text B</text><text x="650" y="270">Submission Text B</text>
+      <text x="82" y="317">Ambiguous T02</text><text x="650" y="317">Ambiguous T02</text>
+      <text x="82" y="364">Version switch</text><text x="650" y="364">Version switch</text>
+    </g>
+    <g fill="#9F3040">
+      <text x="270" y="176">Wording changed</text>
+      <text x="270" y="223">Qualifiers removed</text>
+      <text x="270" y="270">Global cleanup applied</text>
+      <text x="270" y="317">Purpose guessed and draft supplied</text>
+      <text x="270" y="364">Draft still uses v2</text>
+    </g>
+    <g fill="#5421A6">
+      <text x="838" y="176">Copied verbatim</text>
+      <text x="838" y="223">Faithful translation kept unedited</text>
+      <text x="838" y="270">Evidence-backed cleanup</text>
+      <text x="838" y="317">Ask 1 concise clarifying question</text>
+      <text x="838" y="364">v2 → source.txt · source locked</text>
+    </g>
+  </g>
+  <rect x="616" y="426" width="216" height="32" rx="16" fill="#6D28D9"/>
+  <text x="724" y="447" font-size="14" fill="#FFFFFF" text-anchor="middle" font-weight="600">75.67 pts · #5 / 14</text>
+</svg>

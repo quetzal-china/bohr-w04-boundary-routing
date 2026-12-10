@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 500" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title>From current request to scoped delivery</title>
+  <desc>The W04 protocol triages each turn and routes its slots. Three optional standard-library helpers inspect routing, audit output, and write explicit files.</desc>
+  <defs>
+    <marker id="next" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#6D28D9"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1198" height="498" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>
+  <rect x="48" y="42" width="6" height="62" rx="3" fill="#6D28D9"/>
+  <text x="68" y="54" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#6D28D9">W04 / ARCHITECTURE</text>
+  <text x="66" y="94" font-size="34" font-weight="700" fill="#0F172A">From current request to scoped delivery</text>
+  <rect x="48" y="116" width="1104" height="46" rx="8" fill="#F1F5F9"/>
+  <text x="64" y="145" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#334155">INPUTS · Current request · Current attachments · Same-case history through this turn</text>
+  <g fill="none" stroke="#6D28D9" stroke-width="2" stroke-linecap="round" marker-end="url(#next)">
+    <path d="M399 257H424"/><path d="M776 257H801"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#E2E8F0">
+    <rect x="48" y="186" width="350" height="152" rx="10"/>
+    <rect x="425" y="186" width="350" height="152" rx="10"/>
+    <rect x="802" y="186" width="350" height="152" rx="10"/>
+    <rect x="48" y="361" width="1104" height="102" rx="10"/>
+  </g>
+  <g fill="#F1F5F9">
+    <rect x="62" y="200" width="30" height="26" rx="7"/>
+    <rect x="439" y="200" width="30" height="26" rx="7"/>
+    <rect x="816" y="200" width="30" height="26" rx="7"/>
+  </g>
+  <g font-size="13" fill="#6D28D9" text-anchor="middle" font-weight="600">
+    <text x="77" y="218">01</text><text x="454" y="218">02</text><text x="831" y="218">03</text>
+  </g>
+  <g font-size="18" font-weight="700" fill="#0F172A">
+    <text x="62" y="252">Inspect routing</text>
+    <text x="439" y="252">Audit each slot</text>
+    <text x="816" y="252">Write requested files</text>
+  </g>
+  <g font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" fill="#6D28D9">
+    <text x="62" y="276">inspect_routing.py</text>
+    <text x="439" y="276">audit_turn_output.py</text>
+    <text x="816" y="276">write_w04_outputs.py</text>
+    <text x="65" y="386">OUTPUT CONTRACT</text>
+  </g>
+  <g font-size="13" fill="#475569">
+    <text x="62" y="302">Identify actions, targets, versions and scope.</text>
+    <text x="62" y="320">Bind compound slots independently.</text>
+    <text x="439" y="302">Check source fidelity, evidence and scope.</text>
+    <text x="439" y="320">Detect added wrappers in quote or translation.</text>
+    <text x="816" y="302">Choose natural output or contract mode.</text>
+    <text x="816" y="320">Keep unavailable metadata null.</text>
+  </g>
+  <text x="65" y="412" font-size="16" font-weight="600" fill="#0F172A">Natural Task Output Contract v0.6</text>
+  <text x="65" y="438" font-size="14" fill="#475569">Deliver the requested response directly. Use the file writer for explicit file delivery.</text>
+  <text x="48" y="483" font-size="12" fill="#475569">4 / 5 submission quota used · 7 UTF-8 files · 67.1 KB</text>
+</svg>
