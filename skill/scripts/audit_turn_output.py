@@ -421,12 +421,21 @@ def audit_compound_slots(slots: list[dict[str, Any]]) -> dict[str, Any]:
     all_warnings: list[str] = []
 
     for item in slots:
-        slot_name = str(item.get("slot", "unnamed_slot"))
+        slot_name = str(item.get("slot") or item.get("slot_name") or "unnamed_slot")
+        out_val = item.get("output_text")
+        if out_val is None:
+            out_val = item.get("text", "")
+        src_val = item.get("source_text")
+        if src_val is None and item.get("source_file"):
+            src_val = Path(str(item["source_file"])).read_text(encoding="utf-8")
+        ev_val = item.get("evidence_text")
+        if ev_val is None and item.get("evidence_file"):
+            ev_val = Path(str(item["evidence_file"])).read_text(encoding="utf-8")
         rep = audit_output(
             task_type=str(item["task_type"]),
-            output_text=str(item.get("output_text", "")),
-            source_text=item.get("source_text"),
-            evidence_text=item.get("evidence_text"),
+            output_text=str(out_val),
+            source_text=src_val,
+            evidence_text=ev_val,
             scope_lock=str(item.get("scope_lock", "none")),
             clarification_only=bool(item.get("clarification_only", False)),
         )

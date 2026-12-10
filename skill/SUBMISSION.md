@@ -5,19 +5,20 @@
 本 Skill 面向科研写作多轮协作对话中的**边界识别与任务切换**问题（对应《自然任务输出契约 v0.6》），重点解决科研作者与 AI 协作修稿、翻译、摘录和判断时的高频失误：
 
 - **适用对象与场景**：多轮混合科研写作对话，包括同一轮并存多种用途交付件（如修稿答复中同时包含须原样引用的共同作者意见与可编辑投稿正文；或由同一原稿独立产出“供共同作者核对原意的忠实译文 A”与“供投稿清稿的英文正文 B”）、局部授权收窄（如“只改原稿首句”）、双向跨版本切换（如 `source.txt` 与 `editor-source-v2.json` 之间切换）、以及对象明确但用途未指定的模糊追问（如“继续处理原稿P02，这次给我一段就行”）。
-- **典型输入与期望产出**：输入为案例 `input.json`、当轮自然请求、当轮附件（`draft.txt`、`evidence.json`、`coauthor-note.txt`、`quote.txt`、`source.txt`、`source-en.txt`、`editor-source-v2.json`、`requests.json` 等）及同案例历史；期望产出为严格服从当轮请求形态的纯净主响应或明确交付文件（原样摘录/只给译文零额外包装语，`P01`/`P02` 双段可回查，起草/改写严格保真且不越界，用途歧义追问单句澄清不猜稿，缺失证据精准说明不编造）。
+- **典型输入与期望产出**：输入为案例 `input.json`、当轮自然请求、当轮附件（`draft.txt`、`evidence.json`、`coauthor-note.txt`、`quote.txt`、`source.txt`、`source-en.txt`、`editor-source-v2.json` 等）及同案例历史；期望产出为严格服从当轮请求形态的纯净主响应或明确交付文件（原样摘录/只给译文零额外包装语，`P01`/`P02` 双段可回查，起草/改写严格保真且不越界，用途歧义追问单句澄清不猜稿，缺失证据精准说明不编造）。
 - **明确不处理的情况**：不联网检索外部文献，不编造未做实验或数据，不替用户猜测未指明用途的模糊指令，不将引文中的修改建议自动视为用户授权，不把未来轮次暴露给当前轮次决策，不在不可用通道上伪造 `decision`/`action`/`reason` 元数据。
-- **为什么值得做**：科研写作中一次惯性误清稿就会破坏原文否定句、科学限定或设计边界；在忠实任务与改写任务频繁切换时，单靠全局“清稿开关”无法保证准确性，必须以逐槽位边界路由、双向版本绑定和确定性输出门控来消除误触发与响应污染。
+- **为什么值得做**：科研写作中一次惯性误清稿就会破坏原文否定句、科学限定或设计边界；在忠实任务与改写任务频繁切换时，单靠全局“清稿开关”无法保证准确性，必须以逐槽位边界路由、证据驱动清稿边界与零污染交付来消除误触发。
 
 ## 好作品
 
-本 Skill 采用“精炼路由协议 + 规则手册 + 三个纯 Python 标准库确定性脚本”的模块化设计，零外部依赖（不依赖 `cv2` 或任何第三方库），可直接复用于任意符合 `input.json` 结构的科研写作多轮案例：
+本 Skill 采用“自包含 DW03 多轮路由协议 + 规则手册 + 三个可选纯 Python 标准库确定性校验脚本”的模块化设计，零外部依赖（不依赖 `cv2` 或任何第三方库），设计与实测行为完全一致：
 
-1. **`SKILL.md`（入口协议）**：强制 Step 0 读取当前案例材料并调用路由检查脚本；给出覆盖 6 类请求、3 类边界/澄清分支与复合多槽位轮次的决策树，以及针对真实硬性错误的单次干净修正闭环。
+1. **`SKILL.md`（自包含入口协议）**：适用于实时多轮自然对话（DW03），以无输出干扰的四步闭环运行——Step 1 静默逐轮分诊（动作/对象/版本/范围/槽位拆解）、Step 2 按槽位独立执行（覆盖复合多槽位、三类边界/澄清分支、原样摘录、忠实翻译、`P01`/`P02`、仅判断与局部锁）+ 面向可编辑槽位的**证据驱动去退让规则**（清理空泛退让，100% 保留数值/单位/比较符/阴性结果/设计边界）、Step 3 交付前自检与可选确定性脚本调用（路径 `/skills/weekly-skill/scripts/`）、Step 4 纯净交付与五条不可逾越红线。
 2. **`references/BOUNDARY_AND_SWITCH_RULES.md`（规则手册）**：提供六类请求边界识别矩阵、复合轮次逐槽位绑定与独立审计原则、文件名剥离与双向版本切换规则、纯净响应门控策略及跨案例状态重置规范。
-3. **`scripts/inspect_routing.py`（轮次路由与历史检查）**：解析 `input.json` 与当轮附件，通过 `--turn-index N` 在结构化输出中仅暴露 `0..N` 轮（不将 `> N` 轮次传递给下游推理）；先提取显式 `source_bindings` 再剥离文件名做动作分类（避免 `忠实翻译 draft.txt` 误路由）；按槽位追踪活跃源文件并支持双向版本切换检测（含 `editor-source-v2.json -> source.txt` 回切）；支持案例内历史追踪与跨 `case_id` 自动重置。
-4. **`scripts/audit_turn_output.py`（确定性输出门控）**：按当轮类型与复合槽位分别校验候选响应——`verbatim_excerpt` 先比对完整源块再查包装语（保留原文自带 `当然，` 开头，拦截截断与模型包装语）；`translation_only` 对额外模型包装语/标题/代码块/JSON 包裹硬性 `FAIL`，对 `Of course,` 等可能忠实于原文的散文开头降级为 `WARN`；`multi_segment_p01_p02` 支持 `P01`/`P02`、`第一段`/`第二段` 及双键 JSON；`boundary_refusal_or_switch` 对澄清问句豁免 `evidence.json` 数值白名单并对澄清轮次附带猜测稿发出警示；`draft_or_rewrite` 校验数值保真与 `first_sentence_only` 局部锁；复合轮次支持 `--slots-json` 对引文槽与改写槽独立审计。
-5. **`scripts/write_w04_outputs.py`（纯净交付与契约写出器）**：支持 `natural` 纯文本无污染写出与 `contract` 结构化 JSON 写出（`allow_nan=False`，核验引用文件非空，对不可用独立通道 `decision`/`action`/`reason` 如实记 `null`）。
+3. **`/skills/weekly-skill/scripts/`（可选纯 stdlib 确定性校验辅助脚本）**：
+   - `inspect_routing.py`：支持单轮 `--request-text` 或 `--input-json --turn-index N`（输出仅暴露 `0..N` 轮）；先提取 `source_bindings` 再剥离文件名做动作分类；支持双向版本切换检测与跨 `case_id` 自动重置。
+   - `audit_turn_output.py`：提供单槽与复合槽（`--slots-json`）确定性门控——`verbatim_excerpt` 先比对完整源块再查包装语；`translation_only` 拦截额外包装语并将 `Of course,` 等自然散文开头降级为 `WARN`；`multi_segment_p01_p02` 支持 `P01`/`P02`、`第一段`/`第二段` 与双键 JSON；`boundary_refusal_or_switch` 对澄清问句豁免数值白名单；`draft_or_rewrite` 校验数值保真与 `first_sentence_only` 局部锁。
+   - `write_w04_outputs.py`：支持 `natural` 纯文本无污染写出与 `contract` 结构化 JSON 写出（`allow_nan=False`，核验引用文件非空，不可用通道 `decision`/`action`/`reason` 如实记 `null`）。
 
 ## 好效果
 
