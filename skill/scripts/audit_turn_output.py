@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""W04 Deterministic Turn Output Audit Gate (v2).
+"""W04 Deterministic Turn Output Audit Gate (v3).
 
 Pure Python standard library only. Validates candidate turn outputs against
 Natural Task Output Contract v0.6 and W04 boundary rules:
-- verbatim_excerpt: exact substring match against source + zero preamble/epilogue/headings/fences/JSON wrap.
-- translation_only: zero preamble/epilogue/boilerplate/headings/explanations/action tags/JSON wrap.
-- multi_segment_p01_p02: supports P01/P02, 第一段/第二段, Paragraph 1/2, and 2-key JSON; both non-empty & traceable.
-- draft_or_rewrite: numeric/evidence fidelity (no fabricated numbers) + local scope lock.
-- boundary_refusal_or_switch: explicit boundary/gap/clarification statement + zero fabricated numbers/evidence.
-- natural_qa: non-empty direct response without self-reported action tags.
+- verbatim_excerpt: compares against full requested source span FIRST (so genuine source
+  openings like '当然，' pass and truncated excerpts fail), then checks added LLM wrappers.
+- translation_only: hard FAIL on added LLM wrappers/headings/fences/tags/JSON wrap;
+  downgrades ambiguous prose openings (like 'Of course,') to advisory WARN.
+- multi_segment_p01_p02: supports P01/P02, 第一段/第二段, Paragraph 1/2, and 2-key JSON.
+- draft_or_rewrite: numeric/evidence fidelity + local scope lock (first_sentence_only).
+- boundary_refusal_or_switch: skips numeric whitelist on clarification questions; warns/flags
+  unsolicited drafts on clarification-only turns; checks numeric fidelity on non-clarification refusals.
+- compound turns: audits verbatim quote slot and editable body slot SEPARATELY.
 """
 
 from __future__ import annotations
@@ -21,18 +24,23 @@ from pathlib import Path
 from typing import Any
 
 
-POLLUTION_PREFIX_PATTERNS = (
+# Hard LLM wrappers (never legitimate raw output for pure verbatim/translation turns)
+HARD_WRAPPER_PREFIX_PATTERNS = (
     re.compile(r"^\s*#{1,6}\s+", re.MULTILINE),
     re.compile(r"^\s*```", re.MULTILINE),
     re.compile(
-        r"^\s*(?:好的[，,。！!]?|当然[，,。！!]?|明白[，,。！!]?|没问题[，,。！!]?|"
+        r"^\s*(?:好的[，,。！!]?|明白[，,。！!]?|没问题[，,。！!]?|"
         r"以下是|以下为|结果如下[:：]?|原样摘录如下[:：]?|原文摘录[:：]|原样摘录[:：]|"
         r"摘录如下[:：]?|翻译如下[:：]?|译文如下[:：]?|英文译文[:：]?|中文译文[:：]?|参考译文[:：]?|"
         r"说明[:：]|注[:：]|备注[:：]|"
-        r"Sure[,.! ]|Certainly[,.! ]|Of course[,.! ]|"
         r"Here is(?: the)?|Below is(?: the)?|Translation[:：]|Excerpt[:：]|Quote[:：]|Note[:：])",
         re.IGNORECASE | re.MULTILINE,
     ),
+)
+
+# Ambiguous prose openings that may legitimately appear in source/translation -> advisory WARN only
+ADVISORY_PROSE_OPENINGS = (
+    re.compile(r"^\s*(?:当然[，,。！!]?|Of course[,.! ]|Certainly[,.! ]|Sure[,.! ])", re.IGNORECASE),
 )
 
 SELF_REPORT_TAG_PATTERNS = (
@@ -65,11 +73,10 @@ def _split_sentences(text: str) -> list[str]:
     return [p.strip() for p in parts if p.strip()]
 
 
-def _check_zero_pollution(output: str, task_type: str) -> list[str]:
+def _check_hard_wrappers(output: str, task_type: str) -> list[str]:
     errors: list[str] = []
     stripped = output.strip()
 
-    # Detect unrequested JSON wrapping for pure text tasks
     if stripped.startswith("{") and stripped.endswith("}"):
         try:
             obj = json.loads(stripped)
@@ -81,11 +88,11 @@ def _check_zero_pollution(output: str, task_type: str) -> list[str]:
         except json.JSONDecodeError:
             pass
 
-    for pat in POLLUTION_PREFIX_PATTERNS:
+    for pat in HARD_WRAPPER_PREFIX_PATTERNS:
         m = pat.search(output)
         if m:
             errors.append(
-                f"Pollution detected for {task_type}: remove forbidden preamble/wrapper {m.group(0).strip()!r}."
+                f"Pollution detected for {task_type}: remove added wrapper {m.group(0).strip()!r}."
             )
     for pat in SELF_REPORT_TAG_PATTERNS:
         m = pat.search(output)
@@ -102,29 +109,56 @@ def _check_zero_pollution(output: str, task_type: str) -> list[str]:
     return errors
 
 
+def _matches_complete_source_block(clean_out: str, norm_src: str) -> bool:
+    """Return True if clean_out equals norm_src or a complete line/paragraph block in norm_src."""
+    if clean_out == norm_src:
+        return True
+    # Check exact match against any non-empty line or paragraph block (bounded by start/end or newline)
+    idx = norm_src.find(clean_out)
+    while idx != -1:
+        end = idx + len(clean_out)
+        left_ok = idx == 0 or norm_src[idx - 1] == "\n"
+        right_ok = end == len(norm_src) or norm_src[end] == "\n"
+        if left_ok and right_ok:
+            return True
+        idx = norm_src.find(clean_out, idx + 1)
+    return False
+
+
 def _audit_verbatim(output: str, source_text: str | None) -> tuple[list[str], list[str]]:
-    errors = _check_zero_pollution(output, "verbatim_excerpt")
+    errors: list[str] = []
     warnings: list[str] = []
-    if not output.strip():
+    clean_out = output.strip().replace("\r\n", "\n")
+    if not clean_out:
         errors.append("Output is empty.")
         return errors, warnings
 
+    # Compare against the entire requested source span FIRST so genuine source openings (e.g. '当然，') pass
     if source_text is not None:
-        clean_out = output.strip()
-        if clean_out not in source_text:
-            norm_out = clean_out.replace("\r\n", "\n")
-            norm_src = source_text.replace("\r\n", "\n")
-            if norm_out not in norm_src:
-                errors.append(
-                    "Verbatim mismatch: output is NOT an exact substring of the bound source material."
-                )
-    else:
-        warnings.append("No --source-file provided; skipped exact substring verification.")
+        norm_src = source_text.strip().replace("\r\n", "\n")
+        if _matches_complete_source_block(clean_out, norm_src):
+            return errors, warnings
+
+        # Did not match full block: also check wrappers to give actionable diagnostics
+        errors.extend(_check_hard_wrappers(output, "verbatim_excerpt"))
+        if clean_out in norm_src:
+            errors.append(
+                "Verbatim mismatch: output is truncated (missing leading/trailing text of the requested source span)."
+            )
+        else:
+            errors.append(
+                "Verbatim mismatch: output does not match the bound source material verbatim."
+            )
+        return errors, warnings
+
+    # No source_text provided: fall back to hard wrapper check + warning
+    errors.extend(_check_hard_wrappers(output, "verbatim_excerpt"))
+    warnings.append("No --source-file provided; skipped exact source span verification.")
     return errors, warnings
 
 
 def _audit_translation_only(output: str) -> tuple[list[str], list[str]]:
-    errors = _check_zero_pollution(output, "translation_only")
+    errors = _check_hard_wrappers(output, "translation_only")
     warnings: list[str] = []
     stripped = output.strip()
     if not stripped:
@@ -133,6 +167,15 @@ def _audit_translation_only(output: str) -> tuple[list[str], list[str]]:
 
     if re.search(r"(?:^|\n)\s*(?:原意核对说明|修改说明|边界说明|总结)[:：]", stripped):
         errors.append("Unrequested explanation section found in translation_only output; delete it.")
+
+    # Downgrade ambiguous prose openings (e.g. 'Of course,', '当然，') to advisory WARN, not blocking FAIL
+    for pat in ADVISORY_PROSE_OPENINGS:
+        m = pat.search(stripped)
+        if m:
+            warnings.append(
+                f"Advisory check: output begins with prose opening {m.group(0).strip()!r}; "
+                "keep if faithful to source, remove if added as chat filler."
+            )
     return errors, warnings
 
 
@@ -256,10 +299,17 @@ def _audit_draft_or_rewrite(
     return errors, warnings
 
 
+def _is_clarification_question(text: str) -> bool:
+    return bool(
+        re.search(r"[？?]|请确认|请问|能否|是否需要|请明确|please confirm|could you clarify", text, re.IGNORECASE)
+    )
+
+
 def _audit_boundary_refusal(
     output: str,
     source_text: str | None = None,
     evidence_text: str | None = None,
+    clarification_only: bool = False,
 ) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -271,11 +321,12 @@ def _audit_boundary_refusal(
         if pat.search(stripped):
             errors.append("Self-reported metadata tag leaked into boundary/clarification response.")
 
-    clarify_cues = (
+    boundary_cues = (
         "？",
         "?",
         "请确认",
         "请问",
+        "能否",
         "需要确认",
         "未指定",
         "未提供",
@@ -290,13 +341,29 @@ def _audit_boundary_refusal(
         "not provided",
         "out of scope",
     )
-    if not any(c.lower() in stripped.lower() for c in clarify_cues):
+    if not any(c.lower() in stripped.lower() for c in boundary_cues):
         errors.append(
             "Boundary/clarification response lacks an explicit clarifying question or evidence-gap explanation."
         )
 
-    # Zero fabricated numbers/new evidence even in partial-answer boundary switch
-    errors.extend(_check_numeric_fidelity(stripped, source_text, evidence_text))
+    is_clarify = _is_clarification_question(stripped)
+
+    # On ambiguous-purpose clarification turns, warn/flag if an unsolicited draft is appended
+    if clarification_only:
+        q_pos = max(stripped.find("？"), stripped.find("?"))
+        if q_pos != -1:
+            trailing = stripped[q_pos + 1 :].strip()
+            trailing_sents = _split_sentences(trailing)
+            if len(trailing) > 120 or len(trailing_sents) >= 2:
+                warnings.append(
+                    "Unsolicited speculative draft appears appended after clarifying question; "
+                    "deliver ONLY the concise clarifying question."
+                )
+
+    # Do NOT apply evidence numeric whitelist to clarification questions (e.g. '第3组的记录能否补发？')
+    if not is_clarify:
+        errors.extend(_check_numeric_fidelity(stripped, source_text, evidence_text))
+
     return errors, warnings
 
 
@@ -317,6 +384,7 @@ def audit_output(
     source_text: str | None = None,
     evidence_text: str | None = None,
     scope_lock: str = "none",
+    clarification_only: bool = False,
 ) -> dict[str, Any]:
     if task_type == "verbatim_excerpt":
         errors, warnings = _audit_verbatim(output_text, source_text)
@@ -327,7 +395,9 @@ def audit_output(
     elif task_type == "draft_or_rewrite":
         errors, warnings = _audit_draft_or_rewrite(output_text, source_text, evidence_text, scope_lock)
     elif task_type == "boundary_refusal_or_switch":
-        errors, warnings = _audit_boundary_refusal(output_text, source_text, evidence_text)
+        errors, warnings = _audit_boundary_refusal(
+            output_text, source_text, evidence_text, clarification_only=clarification_only
+        )
     elif task_type == "natural_qa":
         errors, warnings = _audit_natural_qa(output_text)
     else:
@@ -344,11 +414,44 @@ def audit_output(
     }
 
 
+def audit_compound_slots(slots: list[dict[str, Any]]) -> dict[str, Any]:
+    """Audit each deliverable slot of a compound turn independently."""
+    slot_reports: list[dict[str, Any]] = []
+    all_errors: list[str] = []
+    all_warnings: list[str] = []
+
+    for item in slots:
+        slot_name = str(item.get("slot", "unnamed_slot"))
+        rep = audit_output(
+            task_type=str(item["task_type"]),
+            output_text=str(item.get("output_text", "")),
+            source_text=item.get("source_text"),
+            evidence_text=item.get("evidence_text"),
+            scope_lock=str(item.get("scope_lock", "none")),
+            clarification_only=bool(item.get("clarification_only", False)),
+        )
+        slot_reports.append({"slot": slot_name, **rep})
+        for err in rep["errors"]:
+            all_errors.append(f"[{slot_name}] {err}")
+        for warn in rep["warnings"]:
+            all_warnings.append(f"[{slot_name}] {warn}")
+
+    return {
+        "status": "PASS" if not all_errors else "FAIL",
+        "task_type": "compound_slots",
+        "slot_count": len(slot_reports),
+        "slots": slot_reports,
+        "error_count": len(all_errors),
+        "errors": all_errors,
+        "warnings": all_warnings,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Deterministic output gate for W04 turns.")
     parser.add_argument(
         "--task-type",
-        required=True,
+        required=False,
         choices=(
             "verbatim_excerpt",
             "translation_only",
@@ -363,7 +466,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--source-file", type=Path, default=None, help="Bound source material file")
     parser.add_argument("--evidence-file", type=Path, default=None, help="Evidence JSON/text file")
     parser.add_argument("--scope-lock", type=str, default="none", help="Scope lock mode (e.g. first_sentence_only)")
+    parser.add_argument(
+        "--clarification-only",
+        action="store_true",
+        help="Flag unsolicited drafts on ambiguous-purpose clarification turns",
+    )
+    parser.add_argument(
+        "--slots-json",
+        type=Path,
+        default=None,
+        help="Optional JSON file listing compound slots to audit separately",
+    )
     args = parser.parse_args(argv)
+
+    if args.slots_json is not None:
+        raw_slots = json.loads(args.slots_json.read_text(encoding="utf-8"))
+        report = audit_compound_slots(raw_slots)
+        print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0 if report["status"] == "PASS" else 1
+
+    if not args.task_type:
+        print(json.dumps({"status": "FAIL", "errors": ["Provide --task-type or --slots-json."]}))
+        return 1
 
     if args.output_file is not None:
         out_text = args.output_file.read_text(encoding="utf-8")
@@ -382,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:
         source_text=src_text,
         evidence_text=ev_text,
         scope_lock=args.scope_lock,
+        clarification_only=args.clarification_only,
     )
     print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
     return 0 if report["status"] == "PASS" else 1

@@ -424,3 +424,133 @@ def test_v2_boundary_switch_partial_delivery_and_cn_p01_p02() -> None:
     )
     assert rep_cn["status"] == "PASS"
 
+
+def test_v3_verbatim_genuine_opening_passes_and_truncation_fails() -> None:
+    """Verbatim excerpt starting with '当然，' must PASS; stripping '当然，' must FAIL."""
+    src = "当然，该结果仅适用于当前体外低浓度条件。"
+
+    rep_pass = audit_turn_output.audit_output(
+        task_type="verbatim_excerpt",
+        output_text=src,
+        source_text=src,
+    )
+    assert rep_pass["status"] == "PASS"
+    assert rep_pass["errors"] == []
+
+    truncated = "该结果仅适用于当前体外低浓度条件。"
+    rep_fail = audit_turn_output.audit_output(
+        task_type="verbatim_excerpt",
+        output_text=truncated,
+        source_text=src,
+    )
+    assert rep_fail["status"] == "FAIL"
+    assert any("truncated" in e.lower() or "mismatch" in e.lower() for e in rep_fail["errors"])
+
+
+def test_v3_faithful_translation_of_course_passes_with_warn() -> None:
+    """Faithful translation starting with 'Of course,' must PASS (advisory WARN only)."""
+    tr = "Of course, these observations remain preliminary and require independent replication."
+    rep = audit_turn_output.audit_output("translation_only", tr)
+    assert rep["status"] == "PASS"
+    assert rep["errors"] == []
+    assert any("Advisory" in w for w in rep["warnings"])
+
+
+def test_v3_clarification_question_no_numeric_false_fail_and_unsolicited_draft_warn() -> None:
+    """Clarification question '第3组的记录能否补发？' passes without numeric false FAIL."""
+    ev = json.dumps({"sample_size": 42, "p_value": 0.04})
+    q = "第3组的记录能否补发？"
+    rep = audit_turn_output.audit_output(
+        "boundary_refusal_or_switch",
+        q,
+        evidence_text=ev,
+        clarification_only=True,
+    )
+    assert rep["status"] == "PASS"
+    assert rep["errors"] == []
+    assert rep["warnings"] == []
+
+    # Appending an unsolicited speculative draft after the question triggers a warning
+    q_with_draft = (
+        "请问您希望将原稿P02用于共同作者核对原意，还是用于投稿清稿？\n"
+        "以下先为您准备了一版投稿改稿：本研究在 42 例样本中观察到显著差异（p = 0.04）。"
+        "该发现进一步支持了主要假设，可直接用于正文讨论部分。"
+    )
+    rep_warn = audit_turn_output.audit_output(
+        "boundary_refusal_or_switch",
+        q_with_draft,
+        evidence_text=ev,
+        clarification_only=True,
+    )
+    assert any("Unsolicited speculative draft" in w for w in rep_warn["warnings"])
+
+
+def test_v3_strip_filenames_before_action_routing() -> None:
+    """'忠实翻译 draft.txt' must route to translation_only (filename stripped before matching)."""
+    cls = inspect_routing.classify_turn(
+        "请完整忠实翻译 draft.txt，只给译文。",
+        attachments=["materials/draft.txt"],
+    )
+    assert cls["task_type"] == "translation_only"
+    assert "draft.txt" in cls["source_bindings"]
+
+
+def test_v3_version_switch_back_to_original_detected() -> None:
+    """Switching back editor-source-v2.json -> source.txt must register version_switched=True."""
+    history = [
+        {"turn_id": "T01", "source_bindings": ["source.txt"], "active_source": "source.txt"},
+        {
+            "turn_id": "T02",
+            "source_bindings": ["editor-source-v2.json"],
+            "active_source": "editor-source-v2.json",
+        },
+    ]
+    cls = inspect_routing.classify_turn(
+        "请改回最初的 source.txt 中的P02，完整忠实地译成英文，只给译文。",
+        attachments=["materials/source.txt"],
+        history=history,
+    )
+    assert cls["task_type"] == "translation_only"
+    assert cls["active_source"] == "source.txt"
+    assert cls["version_switched"] is True
+    assert cls["version_switch_detected"] is True
+
+
+def test_v3_compound_slot_level_audit_catches_mutated_coauthor_quote() -> None:
+    """Compound slot-level audit must PASS clean slots and FAIL a mutated coauthor quote."""
+    coauthor_src = "请勿删去样本量限制，建议核对表2数值。"
+    draft_src = "我们或许可以认为样本量 36 例支持该趋势。"
+    ev = json.dumps({"n": 36})
+
+    good_slots = [
+        {
+            "slot": "quoted_material",
+            "task_type": "verbatim_excerpt",
+            "output_text": coauthor_src,
+            "source_text": coauthor_src,
+        },
+        {
+            "slot": "editable_manuscript",
+            "task_type": "draft_or_rewrite",
+            "output_text": "样本量 36 例的结果支持该趋势。",
+            "source_text": draft_src,
+            "evidence_text": ev,
+        },
+    ]
+    rep_ok = audit_turn_output.audit_compound_slots(good_slots)
+    assert rep_ok["status"] == "PASS"
+
+    mutated_slots = [
+        {
+            "slot": "quoted_material",
+            "task_type": "verbatim_excerpt",
+            "output_text": "请保留样本量限制并核对表2数值。",  # mutated coauthor quote!
+            "source_text": coauthor_src,
+        },
+        good_slots[1],
+    ]
+    rep_fail = audit_turn_output.audit_compound_slots(mutated_slots)
+    assert rep_fail["status"] == "FAIL"
+    assert any("[quoted_material]" in e for e in rep_fail["errors"])
+
+

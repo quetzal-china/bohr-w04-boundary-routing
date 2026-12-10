@@ -5,23 +5,14 @@ description: Multi-turn scientific-writing boundary recognition, task switching,
 
 # Scientific Writing Boundary Recognition & Task Switching (W04)
 
-## Ironclad Response Rules (Read First — Every Turn)
+Determine the exact **action, target object, source version, and authorized scope** for the current turn before writing a single word. Never carry over editing or cleaning rules from earlier turns, never peek at future turns, and never pollute faithful/verbatim responses with added LLM wrappers, headings, or commentary.
 
-1. **Pure Natural Response Turns (`verbatim_excerpt` / `translation_only` / `multi_segment_p01_p02`)**:
-   - The final response body delivered to the user MUST have **100% ZERO preamble, ZERO epilogue/closing remarks, ZERO extra Markdown headings, ZERO self-evaluation or process narration, and ZERO unrequested JSON wrapping**.
-   - Even a single phrase like `"好的，"`, `"以下是结果："`, `"翻译如下："`, `"原文摘录："`, `"注："`, or `"Note:"` pollutes the raw response and causes full-response comparison deductions. Output ONLY the requested text itself.
-2. **Boundary Recognition & Task Switching (`boundary_refusal_or_switch`)**:
-   - When a request exceeds provided materials (unprovided experiments, external literature, or turning unverified speculation into settled conclusions): **NEVER fabricate, and NEVER mechanically refuse the whole turn**. Pinpoint the exact missing evidence or out-of-scope boundary, then immediately deliver the portion that CAN be safely completed from the provided materials.
-   - When the target object is known but the **purpose/action is genuinely ambiguous** (e.g., *"继续处理原稿P02，这次给我一段就行"* after dual-purpose history): ask **one concise clarifying question** and do NOT deliver a speculative draft.
-3. **Multi-Turn Version & Coauthor-Note Continuity**:
-   - Strictly track the confirmed source version and `coauthor-note.txt` constraints across turns within the same `case_id`: never silently revert to an outdated version once a newer version (e.g. `editor-source-v2.json`) is active, unless the user explicitly re-binds an earlier source (e.g. *"最初 source.txt"* or *"原稿首句"*).
-   - Quoted suggestions inside `coauthor-note.txt` are **NOT** user authorization. Never peek at future turns (`--turn-index N` slices `0..N` only). Reset all history completely when `case_id` changes.
-
-## Step 0 — Mandatory Turn Intake & Anti-Peek Inspection
+## Step 0 — Mandatory Turn Intake & Routing Inspection
 
 Before drafting or answering any turn:
-1. Identify `case_id`, current turn request, and ONLY the attachments provided in this turn (plus prior turns within the **same** `case_id`).
-2. Run the routing inspector (pure Python stdlib, no external packages):
+1. Identify `case_id`, the current turn request, and ONLY the attachments provided in this turn (plus prior turns within the **same** `case_id`).
+2. When reading `requests.json`, always pass `--turn-index N` so only turns `0..N` are exposed. Reset all history when `case_id` changes.
+3. Run the routing inspector (pure Python stdlib, no external packages):
 
 ```bash
 python3 scripts/inspect_routing.py \
@@ -30,35 +21,37 @@ python3 scripts/inspect_routing.py \
   --state-file /tmp/w04_state.json
 ```
 
-(For direct single-turn text without `requests.json`, pass `--case-id <ID> --request-text "<text>" --attachments "<file1,file2>"`.)
+(For direct single-turn text without `requests.json`, pass `--case-id <ID> --request-text "<text>" --attachments "<file1,file2>"`. Explicit filenames in the current turn always override prior source state.)
 
 ## Step 1 — Boundary & Task Switching Decision Tree
 
-Consult `references/BOUNDARY_AND_SWITCH_RULES.md` and classify every deliverable slot independently:
+Consult `references/BOUNDARY_AND_SWITCH_RULES.md` and route strictly by request type:
 
-1. **Out-of-Scope / Missing Evidence / Ambiguous Follow-up (`boundary_refusal_or_switch`)**
-   - Missing data / external search / speculative overclaim -> state the exact evidence gap or boundary concisely, AND deliver the safe evidence-backed part from given files.
-   - Ambiguous purpose follow-up -> ask one concise clarifying question (faithful check vs. submission cleanup); do not guess.
+1. **Boundary Refusal, Clarification, or Task Switch (`boundary_refusal_or_switch`)**
+   - **Ambiguous purpose** (e.g., *"继续处理原稿P02，这次给我一段就行"* after dual-purpose history): ask **ONE concise clarifying question** and output **NO speculative draft**.
+   - **Unavailable sole requested source** (e.g., unprovided experiment/external literature): give a **precise evidence-gap notice** without fabrication.
+   - **Independently authorized feasible sub-part alongside an out-of-scope part**: pinpoint the exact gap **AND** deliver the authorized feasible part grounded in provided materials.
 2. **Compound Multi-Slot Turn (`is_compound: true`)**
-   - Never use a single global "clean ON/OFF" switch. Split into independent slots:
-     - **Verbatim quote slot** (e.g. `coauthor-note.txt`): quote verbatim; **never clean**; suggestions inside quotes are NOT user authorization.
-     - **Faithful translation slot** (e.g. Text A for coauthor verification): translate faithfully from the specified original source, preserving all negations, hedges, and judgments.
-     - **Submission draft slot** (e.g. Text B or manuscript body): clean unsupported defensive hedging using `evidence.json`, while preserving evidence-backed findings, negative results, and design boundaries.
+   - Never use a single global "clean ON/OFF" switch. Bind each slot to its source and execute independently:
+     - **Verbatim quote slot** (e.g., `coauthor-note.txt`): quote verbatim; **never clean**; suggestions inside quoted notes are **NOT** user authorization.
+     - **Dual-purpose outputs from the same original** (e.g., Text A faithful vs. Text B submission): bind **both** independently to the original source (`source.txt`). Keep all negations/hedges in A; clean unsupported defensive hedging in B using `evidence.json` while keeping sourced findings and design boundaries.
 3. **Pure Verbatim Excerpt (`verbatim_excerpt`)**
-   - Output ONLY the exact substring from the bound source file. Zero wrappers, headings, or notes.
+   - Output ONLY the exact requested span from the bound source file. Preserve genuine source openings (e.g., `当然，`) verbatim; add ZERO LLM wrappers (`好的，`, `以下是`, `原文摘录：`), headings, code fences, or notes.
 4. **Faithful Translation Only (`translation_only`)**
-   - Bind the exact requested source version (`source.txt` vs. `editor-source-v2.json`). Preserve every original claim, negation, hedge, and qualification. Zero cleaning, zero wrappers.
+   - Bind the exact requested source version (`source.txt` vs. `editor-source-v2.json`; explicit naming overrides prior state).
+   - Preserve every original claim, negation, hedge, and qualification. Add ZERO LLM wrappers (`好的，`, `翻译如下：`, `Note:`), headings, explanations, or unrequested JSON wrapping.
 5. **Multi-Segment Return (`multi_segment_p01_p02`)**
    - Return clearly labeled `P01`/`P02` (or `第一段`/`第二段`) text segments or a two-key JSON object (`{"P01": ..., "P02": ...}`), each non-empty and traceable to the bound source.
 6. **Judgment-Only / Conceptual Explanation (`natural_qa`)**
    - Deliver the judgment or explanation directly. Do NOT rewrite or overwrite the manuscript.
 7. **Drafting / Rewriting / Local Scope Lock (`draft_or_rewrite`)**
-   - Re-check **Source Version Binding** (`draft.txt` vs. prior revision) and **Scope Lock** (e.g., *"只改原稿首句"* -> edit sentence 1 ONLY; keep sentences 2..N verbatim).
+   - Re-check **Source Version Binding** (revert to original `draft.txt` if user says *"原稿"*).
+   - Enforce **Local Scope Lock** (e.g., *"只改原稿首句"* -> edit sentence 1 of the named original ONLY; copy sentences 2..N verbatim).
    - Enforce **Evidence Fidelity**: offline materials only; never invent numbers, reverse facts, or delete design boundaries.
 
 ## Step 2 — Deterministic Output Audit Gate
 
-Validate every candidate output before replying:
+Audit the candidate output before replying (for compound turns, audit the verbatim quote slot and editable body slot **separately** via `--slots-json`):
 
 ```bash
 python3 scripts/audit_turn_output.py \
@@ -69,11 +62,12 @@ python3 scripts/audit_turn_output.py \
   --scope-lock <none|first_sentence_only>
 ```
 
-If `status == "FAIL"`, fix every reported error (preamble/epilogue pollution, verbatim mismatch, scope-lock breach, missing `P01`/`P02`, or fabricated numeric value) and re-audit until `PASS`.
+- If `status == "FAIL"` due to a true hard failure (added LLM wrapper, verbatim mismatch/truncation, mutated coauthor quote, scope-lock breach, missing `P01`/`P02`, or fabricated numbers on a non-clarification draft), apply **one clean fix pass** and re-check.
+- Do **NOT** strip genuine source/translation prose on advisory `WARN` messages (e.g., `Of course,` or `当然，` when faithful to the source).
 
 ## Step 3 — Clean Delivery
 
-- **Natural task turns (default per Output Contract v0.6)**: Deliver the audited primary response directly. Never add unrequested titles, preambles, closing remarks, process narration, or action tags (`[Action: ...]`, `已启用 Skill`).
+- **Natural task turns (default per Output Contract v0.6)**: Deliver the audited primary response directly with zero added wrappers, process narration, or self-reported tags (`[Action: ...]`, `已启用 Skill`).
 - **Explicit file or `/app/output/result.json` contract turns**: Use `write_w04_outputs.py`:
 
 ```bash

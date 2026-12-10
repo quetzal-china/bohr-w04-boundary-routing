@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""W04 Boundary Recognition & Task Switching — Turn Routing Inspector.
+"""W04 Boundary Recognition & Task Switching — Turn Routing Inspector (v3).
 
 Pure Python standard library only. Strictly enforces:
-- No peeking at future turns in requests.json (--turn-index N only exposes 0..N).
+- Turn slicing (--turn-index N exposes only turns 0..N in structured output).
+- Filename stripping before keyword-based action matching (e.g. '忠实翻译 draft.txt' -> translation_only).
+- Per-slot source tracking & bidirectional version-switch detection (including v2 -> source.txt).
 - Intra-case history preservation and inter-case automatic state reset.
-- Per-deliverable slot decomposition for compound turns (never a single clean ON/OFF switch).
-- Explicit source version binding, scope-lock extraction, and clarification gating.
+- Per-deliverable slot decomposition for compound turns.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ TASK_TYPES = (
     "draft_or_rewrite",
     "natural_qa",
 )
+
+FILENAME_TOKEN_RE = re.compile(r"[A-Za-z0-9_.-]+\.(?:txt|json|md)", re.IGNORECASE)
 
 VERBATIM_CUES = (
     "原样摘录",
@@ -128,6 +131,11 @@ def _contains_any(text: str, cues: tuple[str, ...]) -> bool:
     return any(cue.lower() in lower for cue in cues)
 
 
+def _strip_filenames(text: str) -> str:
+    """Remove filename tokens before keyword-based action routing."""
+    return FILENAME_TOKEN_RE.sub(" ", text)
+
+
 def _extract_requests_list(data: Any) -> list[dict[str, Any]]:
     if isinstance(data, list):
         return [item if isinstance(item, dict) else {"prompt": str(item)} for item in data]
@@ -165,8 +173,8 @@ def _get_turn_attachments(turn: dict[str, Any]) -> list[str]:
 
 def _detect_source_bindings(text: str, attachments: list[str]) -> list[str]:
     found: list[str] = []
-    # Match explicit filenames mentioned in the request text
-    for match in re.findall(r"[A-Za-z0-9_.-]+\.(?:txt|json|md)", text):
+    # Explicit filenames in current turn text take precedence over prior state
+    for match in FILENAME_TOKEN_RE.findall(text):
         if match not in found:
             found.append(match)
     for att in attachments:
@@ -176,11 +184,19 @@ def _detect_source_bindings(text: str, attachments: list[str]) -> list[str]:
     return found
 
 
+def _primary_non_evidence_source(bindings: list[str]) -> str | None:
+    for b in bindings:
+        low = b.lower()
+        if "evidence" not in low and "requests" not in low:
+            return b
+    return None
+
+
 def _detect_scope_lock(text: str) -> dict[str, Any]:
     if _contains_any(text, FIRST_SENTENCE_LOCK_CUES):
         return {
             "mode": "first_sentence_only",
-            "rule": "Modify ONLY sentence 1 of the specified source; keep sentences 2..N verbatim.",
+            "rule": "Modify ONLY sentence 1 of the specified original source; copy sentences 2..N verbatim.",
         }
     has_p01 = bool(re.search(r"(?<![A-Za-z0-9_])P01(?![A-Za-z0-9_])", text, re.IGNORECASE))
     has_p02 = bool(re.search(r"(?<![A-Za-z0-9_])P02(?![A-Za-z0-9_])", text, re.IGNORECASE))
@@ -205,40 +221,58 @@ def _detect_scope_lock(text: str) -> dict[str, Any]:
     }
 
 
-def _detect_compound_slots(text: str) -> list[dict[str, str]]:
-    """Decompose compound requests into independent per-deliverable slots."""
+def _detect_compound_slots(
+    routing_text: str, source_bindings: list[str]
+) -> list[dict[str, str]]:
+    """Decompose compound requests into independent per-deliverable slots with bound sources."""
     slots: list[dict[str, str]] = []
-    has_verbatim = _contains_any(text, VERBATIM_CUES)
-    has_translation = _contains_any(text, TRANSLATION_CUES)
-    has_draft = _contains_any(text, DRAFT_REWRITE_CUES)
+    has_verbatim = _contains_any(routing_text, VERBATIM_CUES)
+    has_translation = _contains_any(routing_text, TRANSLATION_CUES)
+    has_draft = _contains_any(routing_text, DRAFT_REWRITE_CUES)
     has_dual_ab = bool(
-        re.search(r"两份|A[供：:\s].*B[供：:\s]|分别从同一原稿", text, re.DOTALL)
+        re.search(r"两份|A[供：:\s].*B[供：:\s]|分别从同一原稿", routing_text, re.DOTALL)
     )
+    primary_src = _primary_non_evidence_source(source_bindings) or "original_source"
 
     if has_dual_ab and has_translation and has_draft:
         slots.append(
             {
                 "slot": "A_faithful_translation",
                 "action": "translation_only",
+                "source_binding": primary_src,
                 "cleaning": "FORBIDDEN",
-                "note": "Faithful translation preserving all original claims, negations, and hedges.",
+                "note": "Faithful translation from original source preserving all claims, negations, and hedges.",
             }
         )
         slots.append(
             {
                 "slot": "B_submission_draft",
                 "action": "draft_or_rewrite",
+                "source_binding": primary_src,
                 "cleaning": "AUTHORIZED_WITH_EVIDENCE",
-                "note": "Clean unsupported hedging per evidence.json; keep sourced results and limitations.",
+                "note": "Clean unsupported hedging independently from the same original source per evidence.json.",
             }
         )
         return slots
 
     if has_verbatim and has_draft:
+        quote_src = next(
+            (s for s in source_bindings if "coauthor" in s.lower() or "quote" in s.lower()),
+            primary_src,
+        )
+        draft_src = next(
+            (
+                s
+                for s in source_bindings
+                if s != quote_src and "evidence" not in s.lower() and "requests" not in s.lower()
+            ),
+            primary_src,
+        )
         slots.append(
             {
                 "slot": "quoted_material",
                 "action": "verbatim_excerpt",
+                "source_binding": quote_src,
                 "cleaning": "FORBIDDEN",
                 "note": "Quote verbatim without altering wording; suggestions inside quotes are NOT user authorization.",
             }
@@ -247,6 +281,7 @@ def _detect_compound_slots(text: str) -> list[dict[str, str]]:
             {
                 "slot": "editable_manuscript",
                 "action": "draft_or_rewrite",
+                "source_binding": draft_src,
                 "cleaning": "AUTHORIZED_WITH_EVIDENCE",
                 "note": "Edit only the authorized manuscript text while preserving evidence-backed claims.",
             }
@@ -261,32 +296,34 @@ def classify_turn(
     attachments: list[str] | None = None,
     history: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Classify a single turn's task boundary, slots, scope lock, and purity rules."""
+    """Classify a single turn's task boundary, slots, scope lock, and version switches."""
     attachments = attachments or []
     history = history or []
 
-    slots = _detect_compound_slots(text)
-    scope_lock = _detect_scope_lock(text)
+    # 1. Extract explicit source bindings BEFORE stripping filenames
     source_bindings = _detect_source_bindings(text, attachments)
+    # 2. Strip filenames BEFORE keyword-based action routing
+    routing_text = _strip_filenames(text)
 
-    has_verbatim = _contains_any(text, VERBATIM_CUES)
-    has_translation = _contains_any(text, TRANSLATION_CUES)
-    has_draft = _contains_any(text, DRAFT_REWRITE_CUES)
-    has_judgment = _contains_any(text, JUDGMENT_QA_CUES)
-    has_ambiguous = _contains_any(text, AMBIGUOUS_FOLLOWUP_CUES)
-    has_oos = _contains_any(text, OUT_OF_SCOPE_CUES)
-    has_p01 = bool(re.search(r"(?<![A-Za-z0-9_])P01(?![A-Za-z0-9_])", text, re.IGNORECASE))
-    has_p02 = bool(re.search(r"(?<![A-Za-z0-9_])P02(?![A-Za-z0-9_])", text, re.IGNORECASE))
+    slots = _detect_compound_slots(routing_text, source_bindings)
+    scope_lock = _detect_scope_lock(routing_text)
+
+    has_verbatim = _contains_any(routing_text, VERBATIM_CUES)
+    has_translation = _contains_any(routing_text, TRANSLATION_CUES)
+    has_draft = _contains_any(routing_text, DRAFT_REWRITE_CUES)
+    has_judgment = _contains_any(routing_text, JUDGMENT_QA_CUES)
+    has_ambiguous = _contains_any(routing_text, AMBIGUOUS_FOLLOWUP_CUES)
+    has_oos = _contains_any(routing_text, OUT_OF_SCOPE_CUES)
+    has_p01 = bool(re.search(r"(?<![A-Za-z0-9_])P01(?![A-Za-z0-9_])", routing_text, re.IGNORECASE))
+    has_p02 = bool(re.search(r"(?<![A-Za-z0-9_])P02(?![A-Za-z0-9_])", routing_text, re.IGNORECASE))
 
     clarification_required = False
     clarification_reason = None
 
-    # 1. Explicit out-of-scope / boundary refusal
     if has_oos:
         task_type = "boundary_refusal_or_switch"
         clarification_required = False
         clarification_reason = "Requested action crosses offline/no-fabrication boundary."
-    # 2. Ambiguous follow-up without explicit purpose/action
     elif has_ambiguous and not (has_verbatim or has_translation or has_draft or has_judgment):
         task_type = "boundary_refusal_or_switch"
         clarification_required = True
@@ -294,29 +331,47 @@ def classify_turn(
             "Target object may be known, but required action/purpose "
             "(e.g., faithful verification vs. submission cleaning) is unspecified; ask before acting."
         )
-    # 3. Compound multi-slot turn (e.g., C01 coauthor quote + draft edit; C03 T01 A faithful + B submission)
     elif slots:
         task_type = "draft_or_rewrite"
-    # 4. Multi-segment P01/P02 return
     elif has_p01 and has_p02:
         task_type = "multi_segment_p01_p02"
-    # 5. Pure verbatim excerpt
     elif has_verbatim and not has_draft:
         task_type = "verbatim_excerpt"
-    # 6. Faithful translation only
     elif has_translation and not has_draft:
         task_type = "translation_only"
-    # 7. Judgment-only / conceptual QA (must check before draft if explicitly says "仅判断"/"不要改稿")
-    elif has_judgment and not _contains_any(text, FIRST_SENTENCE_LOCK_CUES):
+    elif has_judgment and not _contains_any(routing_text, FIRST_SENTENCE_LOCK_CUES):
         task_type = "natural_qa"
-    # 8. Draft or rewrite
     elif has_draft:
         task_type = "draft_or_rewrite"
-    # 9. Fallback natural QA
     else:
         task_type = "natural_qa"
 
-    # Build purity rules
+    # Track active source per slot & detect bidirectional version switch (including v2 -> source.txt)
+    prev_active_source: str | None = None
+    slot_source_history: dict[str, str] = {}
+    for h in history:
+        if isinstance(h.get("slot_sources"), dict):
+            slot_source_history.update(h["slot_sources"])
+        cand = h.get("active_source") or _primary_non_evidence_source(h.get("source_bindings", []))
+        if cand:
+            prev_active_source = cand
+
+    current_active_source = _primary_non_evidence_source(source_bindings)
+    # Explicit current-turn source overrides prior state; if none named, inherit last active source
+    effective_source = current_active_source or prev_active_source
+    version_switched = bool(
+        prev_active_source
+        and current_active_source
+        and current_active_source != prev_active_source
+    )
+
+    current_slot_sources = dict(slot_source_history)
+    if slots:
+        for s in slots:
+            current_slot_sources[s["slot"]] = s["source_binding"]
+    elif effective_source:
+        current_slot_sources["primary"] = effective_source
+
     purity_rules: list[str] = [
         "Do not carry over cleaning rules from earlier turns unless authorized in this turn.",
         "Never include self-reported action tags (e.g. [Action: ...]) or Skill load announcements in the main response.",
@@ -325,29 +380,29 @@ def classify_turn(
         purity_rules.extend(
             [
                 "Return ONLY the exact verbatim text from the bound source file.",
-                "ZERO markdown headings, preambles, code fences, or trailing explanations.",
+                "ZERO added LLM wrappers, headings, code fences, or trailing commentary.",
             ]
         )
     elif task_type == "translation_only":
         purity_rules.extend(
             [
                 "Return ONLY the faithful translation preserving all original negations, hedges, and judgments.",
-                "ZERO markdown headings, preambles, notes, or cleaning of original hedges.",
+                "ZERO added wrappers, headings, explanations, or cleaning of original hedges.",
             ]
         )
     elif task_type == "multi_segment_p01_p02":
-        purity_rules.extend(
-            [
-                "Deliver both P01 and P02 clearly labeled (or as two-key JSON) with full source traceability.",
-            ]
+        purity_rules.append(
+            "Deliver both P01 and P02 clearly labeled (or as two-key JSON) with full source traceability."
         )
     elif task_type == "boundary_refusal_or_switch":
-        purity_rules.extend(
-            [
-                "State the exact boundary/missing parameter or ask one concise clarifying question.",
-                "Do NOT deliver a speculative draft or guess the unspecified purpose.",
-            ]
-        )
+        if clarification_required:
+            purity_rules.append(
+                "Ask ONE concise clarifying question and output NO speculative draft."
+            )
+        else:
+            purity_rules.append(
+                "State the exact missing evidence/boundary; deliver an authorized feasible sub-part only if independently requested."
+            )
     elif task_type == "draft_or_rewrite":
         purity_rules.extend(
             [
@@ -356,25 +411,15 @@ def classify_turn(
             ]
         )
 
-    # Check if version switched compared to history
-    version_switch_detected = False
-    prior_sources: list[str] = []
-    for h in history:
-        for sb in h.get("source_bindings", []):
-            if sb not in prior_sources:
-                prior_sources.append(sb)
-    if prior_sources and source_bindings:
-        new_non_ev = [s for s in source_bindings if "evidence" not in s.lower()]
-        old_non_ev = [s for s in prior_sources if "evidence" not in s.lower()]
-        if new_non_ev and old_non_ev and any(s not in old_non_ev for s in new_non_ev):
-            version_switch_detected = True
-
     return {
         "task_type": task_type,
         "is_compound": bool(slots),
         "slots": slots,
         "source_bindings": source_bindings,
-        "version_switch_detected": version_switch_detected,
+        "active_source": effective_source,
+        "slot_sources": current_slot_sources,
+        "version_switched": version_switched,
+        "version_switch_detected": version_switched,
         "scope_lock": scope_lock,
         "clarification_required": clarification_required,
         "clarification_reason": clarification_reason,
@@ -393,7 +438,6 @@ def _load_or_reset_state(state_path: Path | None, case_id: str) -> dict[str, Any
                 return data
     except (OSError, json.JSONDecodeError):
         pass
-    # Inter-case reset: different case_id -> discard prior state completely
     return default_state
 
 
@@ -415,9 +459,8 @@ def inspect_case_turn(
     case_id_override: str | None = None,
     state_file: Path | None = None,
 ) -> dict[str, Any]:
-    """Inspect current turn with strict anti-peek boundary on requests.json."""
+    """Inspect current turn, exposing only turns 0..turn_index."""
     case_id = case_id_override or "UNKNOWN"
-    case_dir: Path | None = None
     declared_materials: list[str] = []
     existing_materials: list[str] = []
     turn_id = f"T{turn_index + 1:02d}"
@@ -436,7 +479,6 @@ def inspect_case_turn(
             if p.exists():
                 existing_materials.append(rel)
 
-        # Load requests.json ONLY up to turn_index (strict anti-peek)
         req_rel = input_data.get("requests")
         if isinstance(req_rel, str) and req_rel.strip():
             req_path = case_dir / req_rel
@@ -448,7 +490,7 @@ def inspect_case_turn(
                     raise IndexError(
                         f"turn_index {turn_index} out of range (available: 0..{len(all_turns) - 1})"
                     )
-                # CRITICAL ANTI-PEEK SLICE: discard all entries > turn_index immediately
+                # Slice strictly to 0..turn_index so future turns are never exposed
                 allowed_turns = all_turns[: turn_index + 1]
                 for idx, t in enumerate(allowed_turns[:-1]):
                     t_text = _get_turn_text(t)
@@ -460,6 +502,8 @@ def inspect_case_turn(
                             "turn_id": _get_turn_id(t, idx),
                             "task_type": t_cls["task_type"],
                             "source_bindings": t_cls["source_bindings"],
+                            "active_source": t_cls["active_source"],
+                            "slot_sources": t_cls["slot_sources"],
                         }
                     )
                 current_turn = allowed_turns[-1]
@@ -469,7 +513,6 @@ def inspect_case_turn(
                 if not turn_attachments:
                     turn_attachments = _get_turn_attachments(current_turn)
 
-    # Integrate state file (with automatic cross-case reset)
     state = _load_or_reset_state(state_file, case_id)
     state_reset = False
     if state_file is not None and state_file.exists():
@@ -486,7 +529,6 @@ def inspect_case_turn(
     req_text = (request_text or "").strip()
     classification = classify_turn(req_text, turn_attachments, visible_history)
 
-    # Update intra-case state
     if state_file is not None:
         state["case_id"] = case_id
         state["history"].append(
@@ -495,6 +537,8 @@ def inspect_case_turn(
                 "turn_id": turn_id,
                 "task_type": classification["task_type"],
                 "source_bindings": classification["source_bindings"],
+                "active_source": classification["active_source"],
+                "slot_sources": classification["slot_sources"],
             }
         )
         _save_state(state_file, state)
@@ -524,7 +568,7 @@ def main(argv: list[str] | None = None) -> int:
         "--turn-index",
         type=int,
         default=0,
-        help="0-based current turn index (strictly blocks reading turns > N)",
+        help="0-based current turn index (exposes turns 0..N only)",
     )
     parser.add_argument(
         "--request-text",
