@@ -1,1 +1,1 @@
-https://github.com/quetzal-china/bohr-w04-boundary-routing
+https://github.com/quetzal-china/bohr-w04-boundary-routing/tree/dfa858b1f6bd688f82d7d340efaf8690984d47cc/skill
