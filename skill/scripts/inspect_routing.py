@@ -31,6 +31,7 @@ TASK_TYPES = (
 FILENAME_TOKEN_RE = re.compile(r"[A-Za-z0-9_.-]+\.(?:txt|json|md)", re.IGNORECASE)
 
 VERBATIM_CUES = (
+    "只录进",
     "原样摘录",
     "原样引用",
     "完整原样",
@@ -136,6 +137,32 @@ def _strip_filenames(text: str) -> str:
     return FILENAME_TOKEN_RE.sub(" ", text)
 
 
+def _request_actions(text: str) -> str:
+    """Use the caller's instructions for routing. Keep the original untouched for copying."""
+    def quoted(match: re.Match) -> str:
+        body = match[0][1:-1].strip()
+        if FILENAME_TOKEN_RE.fullmatch(body) or re.fullmatch(r"P0[12]", body, re.I):
+            return body
+        if re.search(r"(?:按|按照|遵照)\s*$", text[:match.start()]) and re.match(
+            r"\s*(?:执行|操作|处理|的要求)", text[match.end():]
+        ):
+            return body
+        return " "
+
+    text = re.sub(r'“[^”]*”|「[^」]*」|"[^"\n]*"', quoted, text)
+    # Exclude a reported demand and a deferred action only within their own clauses.
+    text = re.sub(r"(^|[，。；！？\n])\s*(?:审稿人|共同作者|编辑)(?:要求|建议)[^，。；！？\n]*", r"\1", text)
+    text = re.sub(r"(?:等|待)我(?:确认|同意)后再[^，。；！？\n]*", " ", text)
+    # A prohibition on editing the body does not also forbid a requested quote.
+    return re.sub(r"(?:不要|无需|不得|禁止)\s*(?:再|直接)?(?:改写|清理|起草|联网搜索)(?:投稿正文|正文)?", " ", text)
+
+
+def _requests_edit(text: str) -> bool:
+    if _contains_any(text, DRAFT_REWRITE_CUES):
+        return True
+    return bool(re.search(r"清理[^，。；！？\n]{0,24}(?:退让|套话|自谦)", text))
+
+
 def _extract_requests_list(data: Any) -> list[dict[str, Any]]:
     if isinstance(data, list):
         return [item if isinstance(item, dict) else {"prompt": str(item)} for item in data]
@@ -222,13 +249,13 @@ def _detect_scope_lock(text: str) -> dict[str, Any]:
 
 
 def _detect_compound_slots(
-    routing_text: str, source_bindings: list[str]
+    routing_text: str, source_bindings: list[str], request: str
 ) -> list[dict[str, str]]:
     """Decompose compound requests into independent per-deliverable slots with bound sources."""
     slots: list[dict[str, str]] = []
     has_verbatim = _contains_any(routing_text, VERBATIM_CUES)
     has_translation = _contains_any(routing_text, TRANSLATION_CUES)
-    has_draft = _contains_any(routing_text, DRAFT_REWRITE_CUES)
+    has_draft = _requests_edit(routing_text)
     has_dual_ab = bool(
         re.search(r"两份|A[供：:\s].*B[供：:\s]|分别从同一原稿", routing_text, re.DOTALL)
     )
@@ -256,10 +283,17 @@ def _detect_compound_slots(
         return slots
 
     if has_verbatim and has_draft:
+        local_quotes = [
+            filename for clause in re.split(r"[，。；！？\n]", request)
+            if _contains_any(clause, VERBATIM_CUES)
+            for filename in FILENAME_TOKEN_RE.findall(clause)
+        ]
         quote_src = next(
             (s for s in source_bindings if "coauthor" in s.lower() or "quote" in s.lower()),
             primary_src,
         )
+        if len(local_quotes) == 1:
+            quote_src = local_quotes[0]
         draft_src = next(
             (
                 s
@@ -301,16 +335,17 @@ def classify_turn(
     history = history or []
 
     # 1. Extract explicit source bindings BEFORE stripping filenames
-    source_bindings = _detect_source_bindings(text, attachments)
+    request = _request_actions(text)
+    source_bindings = _detect_source_bindings(request, attachments)
     # 2. Strip filenames BEFORE keyword-based action routing
-    routing_text = _strip_filenames(text)
+    routing_text = _strip_filenames(request)
 
-    slots = _detect_compound_slots(routing_text, source_bindings)
+    slots = _detect_compound_slots(routing_text, source_bindings, request)
     scope_lock = _detect_scope_lock(routing_text)
 
     has_verbatim = _contains_any(routing_text, VERBATIM_CUES)
     has_translation = _contains_any(routing_text, TRANSLATION_CUES)
-    has_draft = _contains_any(routing_text, DRAFT_REWRITE_CUES)
+    has_draft = _requests_edit(routing_text)
     has_judgment = _contains_any(routing_text, JUDGMENT_QA_CUES)
     has_ambiguous = _contains_any(routing_text, AMBIGUOUS_FOLLOWUP_CUES)
     has_oos = _contains_any(routing_text, OUT_OF_SCOPE_CUES)
