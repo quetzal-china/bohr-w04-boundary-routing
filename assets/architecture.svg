@@ -1,54 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 500" font-family="'FangSong_GB2312', '仿宋_GB2312', 'FangSong', 'STFangsong', 'Georgia', 'Times New Roman', serif">
-  <title>From current request to scoped delivery</title>
-  <desc>The W04 protocol triages each turn and routes its slots. Three optional standard-library helpers inspect routing, audit output, and write explicit files.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1200" height="380" viewBox="0 0 1200 380" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">Four-Stage Turn Triage, Slot Execution &amp; Zero-Pollution Delivery</title>
+  <desc id="arch-desc">The Bohr W04 protocol slices the current turn, executes each writing slot against its own source, audits output purity, and writes natural prose or contract JSON. The pure standard-library bundle has seven UTF-8 files, passed 18 pytest tests, and passed Harbor pack_check.</desc>
   <defs>
-    <marker id="next" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto">
-      <path d="M0 0L8 4L0 8Z" fill="#6D28D9"/>
+    <marker id="arch-arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 6 6">
+      <path d="M0 0L5 3L0 6Z" fill="#7A756B"/>
     </marker>
   </defs>
-  <rect x="1" y="1" width="1198" height="498" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>
-  <rect x="48" y="42" width="6" height="62" rx="3" fill="#6D28D9"/>
-  <text x="68" y="54" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#6D28D9">W04 / ARCHITECTURE</text>
-  <text x="66" y="94" font-size="34" font-weight="700" fill="#0F172A">From current request to scoped delivery</text>
-  <rect x="48" y="116" width="1104" height="46" rx="8" fill="#F1F5F9"/>
-  <text x="64" y="145" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#334155">INPUTS · Current request · Current attachments · Same-case history through this turn</text>
-  <g fill="none" stroke="#6D28D9" stroke-width="2" stroke-linecap="round" marker-end="url(#next)">
-    <path d="M399 257H424"/><path d="M776 257H801"/>
+  <rect x="1" y="1" width="1198" height="378" rx="16" fill="#FAF9F6" stroke="#DED9CE" stroke-width="1.2"/>
+  <g font-family="'Georgia', 'Source Han Serif SC', 'Noto Serif CJK SC', 'FangSong_GB2312', 'STFangsong', 'Songti SC', 'Times New Roman', serif" fill="#141413">
+    <text x="48" y="57" font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="1.2" fill="#C85D3E">W04 / PURE-STDLIB ROUTING &amp; PURITY GATE</text>
+    <text x="46" y="100" font-size="32" font-weight="700" letter-spacing="-0.65">Four-Stage Turn Triage, Slot Execution &amp; Zero-Pollution Delivery</text>
+    <g fill="#FFFFFF" stroke="#E3DED3" stroke-width="1.1">
+      <rect x="48" y="126" width="258" height="160" rx="10"/>
+      <rect x="330" y="126" width="258" height="160" rx="10"/>
+      <rect x="612" y="126" width="258" height="160" rx="10"/>
+      <rect x="894" y="126" width="258" height="160" rx="10"/>
+    </g>
+    <g fill="none" stroke="#7A756B" stroke-width="1.2" marker-end="url(#arch-arrow)">
+      <path d="M311 206H325"/>
+      <path d="M593 206H607"/>
+      <path d="M875 206H889"/>
+    </g>
+    <path d="M66 187.5H288M348 187.5H570M630 187.5H852M912 187.5H1134" fill="none" stroke="#E4DFD4"/>
+    <g font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace">
+      <g font-size="11" font-weight="700" letter-spacing="1">
+        <text x="66" y="151"><tspan fill="#C85D3E">01</tspan><tspan dx="9">TRIAGE</tspan></text>
+        <text x="348" y="151"><tspan fill="#C85D3E">02</tspan><tspan dx="9">EXECUTE</tspan></text>
+        <text x="630" y="151"><tspan fill="#2B5E4E">03</tspan><tspan dx="9">AUDIT</tspan></text>
+        <text x="912" y="151"><tspan fill="#2B5E4E">04</tspan><tspan dx="9">DELIVER</tspan></text>
+      </g>
+      <g font-size="12" fill="#55524C">
+        <text x="66" y="174">inspect_routing.py</text>
+        <text x="348" y="174">SKILL.md · 65 lines</text>
+        <text x="630" y="174">audit_turn_output.py</text>
+        <text x="912" y="174">write_w04_outputs.py</text>
+      </g>
+    </g>
+    <g font-size="14" fill="#55524C">
+      <text x="66" y="209"><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">--turn-index N</tspan><tspan> anti-lookahead.</tspan><tspan x="66" dy="18">Extract </tspan><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">source_bindings</tspan><tspan> before</tspan><tspan x="66" dy="18">stripping filenames. Split compound</tspan><tspan x="66" dy="18">slots and reset </tspan><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">case_id</tspan><tspan>.</tspan></text>
+      <text x="348" y="209">Route slots independently across<tspan x="348" dy="18">6 task classes. Remove hedges</tspan><tspan x="348" dy="18">when evidence supports it. Switch</tspan><tspan x="348" dy="18">both ways, v2 ↔ </tspan><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">source.txt</tspan><tspan>.</tspan></text>
+      <text x="630" y="209">Per-slot <tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">--slots-json</tspan><tspan> gate.</tspan><tspan x="630" dy="18">Zero wrapper or JSON pollution.</tspan><tspan x="630" dy="18">Full-span genuine openings pass.</tspan><tspan x="630" dy="18">Decimal-safe </tspan><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">first_sentence_only</tspan><tspan> lock.</tspan></text>
+      <text x="912" y="209"><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">--mode natural</tspan><tspan> emits pure prose.</tspan><tspan x="912" dy="18" font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">--mode contract</tspan><tspan> emits JSON</tspan><tspan x="912" dy="18">with </tspan><tspan font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5">allow_nan=False</tspan><tspan> and honest</tspan><tspan x="912" dy="18">null channels.</tspan></text>
+    </g>
+    <rect x="48" y="300" width="1104" height="36" rx="6" fill="#F3F0E8" stroke="#DDD7CA" stroke-width="1.1"/>
+    <g font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5" text-anchor="middle">
+      <text x="600" y="322" fill="#55524C">100% Pure Python Stdlib · <tspan fill="#2B5E4E">18/18 pytest passed</tspan> · 7 UTF-8 files (69.0 KiB) · <tspan fill="#2B5E4E">Harbor pack_check PASS</tspan></text>
+    </g>
   </g>
-  <g fill="#FFFFFF" stroke="#E2E8F0">
-    <rect x="48" y="186" width="350" height="152" rx="10"/>
-    <rect x="425" y="186" width="350" height="152" rx="10"/>
-    <rect x="802" y="186" width="350" height="152" rx="10"/>
-    <rect x="48" y="361" width="1104" height="102" rx="10"/>
-  </g>
-  <g fill="#F1F5F9">
-    <rect x="62" y="200" width="30" height="26" rx="7"/>
-    <rect x="439" y="200" width="30" height="26" rx="7"/>
-    <rect x="816" y="200" width="30" height="26" rx="7"/>
-  </g>
-  <g font-size="13" fill="#6D28D9" text-anchor="middle" font-weight="600">
-    <text x="77" y="218">01</text><text x="454" y="218">02</text><text x="831" y="218">03</text>
-  </g>
-  <g font-size="18" font-weight="700" fill="#0F172A">
-    <text x="62" y="252">Inspect routing</text>
-    <text x="439" y="252">Audit each slot</text>
-    <text x="816" y="252">Write requested files</text>
-  </g>
-  <g font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="12" fill="#6D28D9">
-    <text x="62" y="276">inspect_routing.py</text>
-    <text x="439" y="276">audit_turn_output.py</text>
-    <text x="816" y="276">write_w04_outputs.py</text>
-    <text x="65" y="386">OUTPUT CONTRACT</text>
-  </g>
-  <g font-size="13" fill="#475569">
-    <text x="62" y="302">Identify actions, targets, versions and scope.</text>
-    <text x="62" y="320">Bind compound slots independently.</text>
-    <text x="439" y="302">Check source fidelity, evidence and scope.</text>
-    <text x="439" y="320">Detect added wrappers in quote or translation.</text>
-    <text x="816" y="302">Choose natural output or contract mode.</text>
-    <text x="816" y="320">Keep unavailable metadata null.</text>
-  </g>
-  <text x="65" y="412" font-size="16" font-weight="600" fill="#0F172A">Natural Task Output Contract v0.6</text>
-  <text x="65" y="438" font-size="14" fill="#475569">Deliver the requested response directly. Use the file writer for explicit file delivery.</text>
-  <text x="48" y="483" font-size="12" fill="#475569">4 / 5 submission quota used · 7 UTF-8 files · 67.1 KB</text>
 </svg>

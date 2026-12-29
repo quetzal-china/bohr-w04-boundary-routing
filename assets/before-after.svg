@@ -1,52 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 480" font-family="'FangSong_GB2312', '仿宋_GB2312', 'FangSong', 'STFangsong', 'Georgia', 'Times New Roman', serif">
-  <title>Route each writing task by its boundary</title>
-  <desc>A global cleanup rule leaks across turns. Independent routing preserves the verbatim quote and faithful translation, cleans submission copy, asks one question for ambiguous T02, and binds the original source when requested.</desc>
-  <rect x="1" y="1" width="1198" height="478" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>
-  <text x="48" y="44" font-family="'JetBrains Mono', ui-monospace, Consolas, monospace" font-size="13" fill="#6D28D9">W04 / BEFORE AND AFTER</text>
-  <text x="46" y="83" font-size="34" font-weight="700" fill="#0F172A">Route each writing task by its boundary</text>
-  <rect x="48" y="108" width="536" height="300" rx="12" fill="#FFF7F7" stroke="#F5CED2"/>
-  <rect x="616" y="108" width="536" height="300" rx="12" fill="#FFFFFF" stroke="#DDE5EE"/>
-  <g font-size="18" font-weight="700">
-    <text x="68" y="137" fill="#9F3040">Before · Global “clean ON”</text>
-    <text x="636" y="137" fill="#6D28D9">After · Per-Slot Boundary Routing</text>
-  </g>
-  <g fill="#FFEEEE">
-    <rect x="68" y="151" width="496" height="39" rx="6"/>
-    <rect x="68" y="198" width="496" height="39" rx="6"/>
-    <rect x="68" y="245" width="496" height="39" rx="6"/>
-    <rect x="68" y="292" width="496" height="39" rx="6"/>
-    <rect x="68" y="339" width="496" height="39" rx="6"/>
-  </g>
-  <g fill="#F4F0FF">
-    <rect x="636" y="151" width="496" height="39" rx="6"/>
-    <rect x="636" y="198" width="496" height="39" rx="6"/>
-    <rect x="636" y="245" width="496" height="39" rx="6"/>
-    <rect x="636" y="292" width="496" height="39" rx="6"/>
-    <rect x="636" y="339" width="496" height="39" rx="6"/>
-  </g>
-  <g font-size="14">
-    <g font-weight="600" fill="#0F172A">
-      <text x="82" y="176">Coauthor quote</text><text x="650" y="176">Coauthor quote</text>
-      <text x="82" y="223">Faithful Text A</text><text x="650" y="223">Faithful Text A</text>
-      <text x="82" y="270">Submission Text B</text><text x="650" y="270">Submission Text B</text>
-      <text x="82" y="317">Ambiguous T02</text><text x="650" y="317">Ambiguous T02</text>
-      <text x="82" y="364">Version switch</text><text x="650" y="364">Version switch</text>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1200" height="440" viewBox="0 0 1200 440" role="img" aria-labelledby="compare-title compare-desc">
+  <title id="compare-title">Route each writing task by its exact boundary</title>
+  <desc id="compare-desc">Five cases compare global cleanup with per-slot routing. The routed outcomes preserve the coauthor's wording, translate faithfully, protect the submission's sentence boundary, clarify ambiguous purpose, and honor source version switches.</desc>
+  <defs>
+    <path id="compare-arrow" d="M0 0H10M7 -3L10 0L7 3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </defs>
+  <rect x="1" y="1" width="1198" height="438" rx="16" fill="#FAF9F6" stroke="#DED9CE" stroke-width="1.2"/>
+  <g font-family="'Georgia', 'Source Han Serif SC', 'Noto Serif CJK SC', 'FangSong_GB2312', 'STFangsong', 'Songti SC', 'Times New Roman', serif" fill="#141413">
+    <text x="48" y="57" font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11" font-weight="700" letter-spacing="1.2" fill="#C85D3E">W04 / MULTI-TURN SLOT ISOLATION</text>
+    <text x="46" y="100" font-size="32" font-weight="700" letter-spacing="-0.65">Route each writing task by its exact boundary</text>
+    <g>
+      <rect x="48" y="126" width="540" height="218" rx="10" fill="#FFFFFF"/>
+      <path d="M58 126H578A10 10 0 0 1 588 136V169H48V136A10 10 0 0 1 58 126Z" fill="#FBF0EC"/>
+      <rect x="48" y="126" width="540" height="218" rx="10" fill="none" stroke="#E8C4B6" stroke-width="1.1"/>
+      <path d="M48 169.5H588" fill="none" stroke="#E8C4B6"/>
+      <text x="67" y="153" font-size="19" font-weight="700">Before · Global Clean ON</text>
     </g>
-    <g fill="#9F3040">
-      <text x="270" y="176">Wording changed</text>
-      <text x="270" y="223">Qualifiers removed</text>
-      <text x="270" y="270">Global cleanup applied</text>
-      <text x="270" y="317">Purpose guessed and draft supplied</text>
-      <text x="270" y="364">Draft still uses v2</text>
+    <g>
+      <rect x="612" y="126" width="540" height="218" rx="10" fill="#FFFFFF"/>
+      <path d="M622 126H1142A10 10 0 0 1 1152 136V169H612V136A10 10 0 0 1 622 126Z" fill="#EEF5F1"/>
+      <rect x="612" y="126" width="540" height="218" rx="10" fill="none" stroke="#C1D8CD" stroke-width="1.1"/>
+      <path d="M612 169.5H1152" fill="none" stroke="#C1D8CD"/>
+      <text x="631" y="153" font-size="19" font-weight="700">After · Per-Slot Boundary Routing</text>
     </g>
-    <g fill="#5421A6">
-      <text x="838" y="176">Copied verbatim</text>
-      <text x="838" y="223">Faithful translation kept unedited</text>
-      <text x="838" y="270">Evidence-backed cleanup</text>
-      <text x="838" y="317">Ask 1 concise clarifying question</text>
-      <text x="838" y="364">v2 → source.txt · source locked</text>
+    <path d="M67 204.5H569M67 239.5H569M67 274.5H569M67 309.5H569M631 204.5H1133M631 239.5H1133M631 274.5H1133M631 309.5H1133" fill="none" stroke="#E4DFD4"/>
+    <g font-size="14.5" font-weight="700">
+      <text x="67" y="192">Coauthor quote</text>
+      <text x="67" y="227">Faithful Text A</text>
+      <text x="67" y="262">Submission Text B</text>
+      <text x="67" y="297">Ambiguous T02</text>
+      <text x="67" y="332">Version revert</text>
+      <text x="631" y="192">Coauthor quote</text>
+      <text x="631" y="227">Faithful Text A</text>
+      <text x="631" y="262">Submission Text B</text>
+      <text x="631" y="297">Ambiguous T02</text>
+      <text x="631" y="332">Version revert</text>
     </g>
+    <g xmlns:xlink="http://www.w3.org/1999/xlink">
+      <g color="#C85D3E">
+        <use xlink:href="#compare-arrow" x="220" y="187"/>
+        <use xlink:href="#compare-arrow" x="220" y="222"/>
+        <use xlink:href="#compare-arrow" x="220" y="257"/>
+        <use xlink:href="#compare-arrow" x="220" y="292"/>
+        <use xlink:href="#compare-arrow" x="220" y="327"/>
+      </g>
+      <g color="#2B5E4E">
+        <use xlink:href="#compare-arrow" x="784" y="187"/>
+        <use xlink:href="#compare-arrow" x="784" y="222"/>
+        <use xlink:href="#compare-arrow" x="784" y="257"/>
+        <use xlink:href="#compare-arrow" x="784" y="292"/>
+        <use xlink:href="#compare-arrow" x="784" y="327"/>
+      </g>
+    </g>
+    <g font-size="14.5" fill="#55524C">
+      <text x="248" y="192">Wording silently altered</text>
+      <text x="248" y="227">Qualifiers &amp; caveats stripped</text>
+      <text x="248" y="262">Scope leaks into sentences 2..N</text>
+      <text x="248" y="297">Purpose guessed; unrequested draft</text>
+      <text x="248" y="332">Still edits stale v2 instead of source.txt</text>
+      <text x="812" y="192">Copied verbatim (full-span lock)</text>
+      <text x="812" y="227">Faithful translation, zero wrappers</text>
+      <text x="812" y="262">Evidence-backed cleanup, sentence 1 lock</text>
+      <text x="812" y="297">1 concise clarifying question only</text>
+      <text x="812" y="332">Bidirectional v2 → source.txt locked</text>
+    </g>
+    <rect x="48" y="359" width="1104" height="36" rx="6" fill="#F3F0E8" stroke="#DDD7CA" stroke-width="1.1"/>
+    <text x="600" y="381" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', 'Consolas', 'Liberation Mono', ui-monospace, monospace" font-size="11.5" letter-spacing="0.3" fill="#55524C">Anti-lookahead 0..N slicing · Inter-case state reset · Natural Output Contract v0.6</text>
   </g>
-  <rect x="616" y="426" width="216" height="32" rx="16" fill="#6D28D9"/>
-  <text x="724" y="447" font-size="14" fill="#FFFFFF" text-anchor="middle" font-weight="600">75.67 pts · #5 / 14</text>
 </svg>

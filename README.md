@@ -9,11 +9,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Bohrium%20W04-75.67%2F100%20(%235%2F14)-10B981?style=for-the-badge" alt="Bohrium W04 Live Score 75.67/100 (#5/14)" />
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/Dependencies-Pure%20Stdlib%20(Zero%20External)-0EA5E9?style=for-the-badge" alt="Pure Python Stdlib" />
-  <img src="https://img.shields.io/badge/Pytest-18%2F18%20Passed-22C55E?style=for-the-badge" alt="Pytest 18/18 Passed" />
-  <img src="https://img.shields.io/badge/Harbor%20Pack-7%20UTF--8%20Files%20%C2%B7%2069.0%20KB-6366F1?style=for-the-badge" alt="Harbor Pack Verified" />
+  <img src="https://img.shields.io/badge/Bohrium%20W04-Historical%20Best%2075.67%2F100-2B5E4E?style=flat-square&labelColor=141413" alt="Bohrium W04 Historical Best 75.67/100" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B%20Pure%20Stdlib-55524C?style=flat-square&labelColor=141413" alt="Python 3.10+ Pure Stdlib" />
+  <img src="https://img.shields.io/badge/Pytest-18%2F18%20Passed-2B5E4E?style=flat-square&labelColor=141413" alt="Pytest 18/18 Passed" />
+  <img src="https://img.shields.io/badge/Harbor%20Pack-7%20UTF--8%20Files%20%C2%B7%2069.0%20KiB-C85D3E?style=flat-square&labelColor=141413" alt="Harbor Pack Verified" />
 </p>
 
 <p align="center">
@@ -24,6 +23,11 @@
   <a href="#verified-results">Verified Results</a> ·
   <a href="#repository-layout">Repository Layout</a>
 </p>
+
+```bash
+# 1-line offline demo (pure Python 3.10+ stdlib, zero external dependencies)
+python -B examples/demo.py
+```
 
 ---
 
@@ -143,9 +147,9 @@ All figures below come directly from the live Bohrium AI Product Challenge leade
 
 | Verification Dimension | Verified Result | Details |
 |---|---|---|
-| **Bohrium AI Product Challenge (W04)** | **`75.67 / 100`** | Live **`#5 / 14`**, achieved with `4/5` submission quota used (`challenge-7817b701`) |
+| **Bohrium AI Product Challenge (W04)** | **`75.67 / 100`** | Historical best score (`#5 / 14` on Dec 10 snapshot; `4/5` scored at that snapshot; `challenge-7817b701`) |
 | **Automated Test Suite (`pytest -v`)** | **`18 / 18 PASSED`** | Covers anti-lookahead slicing, verbatim full-span & genuine `当然，` openings, `translation_only` wrapper/JSON blocking + `Of course,` advisory `WARN`, CN/EN `P01`/`P02` + 2-key JSON, clarification-question whitelist exemption, filename stripping, bidirectional `v2 -> source.txt` version switch, compound slot-level quote tamper block, evidence fidelity + decimal-safe `first_sentence_only` lock, inter-case state reset, `allow_nan=False` + `null` channels, `cv2=None`, and public `C01–C03` metadata smoke tests |
-| **Harbor Pack Preflight (`pack_check.py`)** | **`PACK_CHECK PASS`** | **`7`** pure UTF-8 text files in `skill/`, **`70,676` bytes (`69.0 KB`)** total, `SKILL.md` = `65` lines, AST-verified pure stdlib, zero `__pycache__`/`.pyc`/binaries/symlinks/secrets |
+| **Harbor Pack Preflight (`pack_check.py`)** | **`PACK_CHECK PASS`** | **`7`** pure UTF-8 text files in `skill/`, **`70,676` bytes (`69.0 KiB`)** total, `SKILL.md` = `65` lines, AST-verified pure stdlib, zero `__pycache__`/`.pyc`/binaries/symlinks/secrets |
 | **CLI End-to-End Demo (`examples/demo.py`)** | **Exit `0`** | Verified under both venv Python 3.13 (`141.6 ms`) and bare stdlib-only system Python (`149.7 ms`), 4/4 negative attacks blocked, 4/4 clean slots approved |
 
 ### Version History
@@ -171,7 +175,7 @@ Strict separation keeps [`skill/`](skill/) 100% pure UTF-8 Harbor-compliant and 
 
 ```text
 bohr-w04-boundary-routing/
-├── skill/                                  # [LOCKED Harbor Submission Bundle — 7 pure UTF-8 text files, 69.0 KB]
+├── skill/                                  # [LOCKED Harbor Submission Bundle — 7 pure UTF-8 text files, 69.0 KiB]
 │   ├── SKILL.md                            # Self-contained 4-step DW03 routing & de-hedging protocol (65 lines)
 │   ├── SUBMISSION.md                       # Bohrium submission report (好任务 / 好作品 / 好效果)
 │   ├── GITHUB_URL.txt                      # Canonical repository URL
