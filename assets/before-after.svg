@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 480" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 480" font-family="'FangSong_GB2312', '仿宋_GB2312', 'FangSong', 'STFangsong', 'Georgia', 'Times New Roman', serif">
   <title>Route each writing task by its boundary</title>
   <desc>A global cleanup rule leaks across turns. Independent routing preserves the verbatim quote and faithful translation, cleans submission copy, asks one question for ambiguous T02, and binds the original source when requested.</desc>
   <rect x="1" y="1" width="1198" height="478" rx="16" fill="#FAFBFC" stroke="#E2E8F0"/>

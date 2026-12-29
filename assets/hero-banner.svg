@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 340" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 340" font-family="'FangSong_GB2312', '仿宋_GB2312', 'FangSong', 'STFangsong', 'Georgia', 'Times New Roman', serif">
   <title>Multi-Turn Scientific Writing Boundary Recognition &amp; Task Switching</title>
   <desc>The current turn routes independently to verbatim, faithful, and submission slots.</desc>
   <defs>

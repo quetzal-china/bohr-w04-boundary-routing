@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 500" font-family="system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 1200 500" font-family="'FangSong_GB2312', '仿宋_GB2312', 'FangSong', 'STFangsong', 'Georgia', 'Times New Roman', serif">
   <title>From current request to scoped delivery</title>
   <desc>The W04 protocol triages each turn and routes its slots. Three optional standard-library helpers inspect routing, audit output, and write explicit files.</desc>
   <defs>
